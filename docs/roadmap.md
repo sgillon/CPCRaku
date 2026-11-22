@@ -151,7 +151,8 @@ first video checks against WinAPE.
   plays its music. A local test checks this.
 - Done: 113 tests, including the controller's result codes, every envelope
   shape, and `CAT` and `RUN` from a disk built in memory.
-- Waiting: Ghostbusters typed by hand in the window, listened to.
+- Done: checked by hand in the window: `CAT` and `RUN"GHOST` typed, the
+  game plays with its music and sampled speech, at the right speed.
 - Waiting: Mission Genocide and Switchblade against WinAPE (they need
   `.zip`, or unzipping by hand until v0.3).
 - Simplified for later: disk timing (bytes are ready at once, seeks are
