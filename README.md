@@ -19,16 +19,17 @@ launch games from, especially from a front end such as LaunchBox:
 
 ## Status
 
-**Early development: CPCRaku reads disks, but doesn't start software by
-itself yet.** v0.1 is done: the CPC 6128 and 464 boot to the `Ready` prompt,
-and BASIC can be typed and run. v0.2 adds the disk drive and sound: give it
-a `.dsk` and type `CAT` and `RUN"NAME` to load from it. The plan is in [docs/roadmap.md](docs/roadmap.md), and the
+**Early development: CPCRaku starts the software on a disk by itself, but
+can't use tapes or several disks yet.** Give it a `.dsk`, or a `.zip`
+holding one, and it picks the program, types the command behind a black
+screen, and shows the game as it starts. Gamepads are the CPC's joysticks. The plan is in [docs/roadmap.md](docs/roadmap.md), and the
 reasoning behind it in
 [docs/feasibility-and-architecture.md](docs/feasibility-and-architecture.md).
 
 ```
 CPCRaku                    the CPC 6128 at the BASIC prompt
-CPCRaku game.dsk           the same, with game.dsk in drive A
+CPCRaku game.dsk           start the software on game.dsk (or game.zip)
+CPCRaku game.dsk --run=none   just boot, with game.dsk in drive A
 CPCRaku --model=464        the CPC 464
 CPCRaku --sdl-test         check the window, sound, keyboard and gamepads
 CPCRaku --about            ROM copyright notice and ROM check
@@ -39,6 +40,9 @@ Keys are mapped by character: whatever a key types on the PC, it types on
 the CPC. The numeric keypad is the CPC's f0 to f9, Alt or End is COPY,
 Delete is CLR, and F11 or Alt+Enter toggles full screen. Esc is the CPC's
 ESC key, so close the window (or hold Back + Start on a gamepad) to quit.
+
+The first two gamepads are CPC joysticks 0 and 1: the d-pad or left stick
+to move, A to fire (fire 1), and B for fire 2.
 
 ## Building
 

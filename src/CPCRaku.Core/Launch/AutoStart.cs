@@ -1,0 +1,112 @@
+using System.Text;
+using System.Text.RegularExpressions;
+using CPCRaku.Core.Files;
+using CPCRaku.Core.Media;
+
+namespace CPCRaku.Core.Launch;
+
+/// <summary>What autostart types, and which rule chose it.</summary>
+/// <param name="Command">The text to type, ending in RETURN; null to type nothing.</param>
+/// <param name="Reason">Why, for the log.</param>
+public sealed record AutoStartChoice(string? Command, string Reason);
+
+/// <summary>
+/// Chooses what to type to start the software on a disk: the rules from the
+/// feasibility document, the first that matches winning.
+/// </summary>
+/// <remarks>See docs/developer/autostart.md.</remarks>
+public static partial class AutoStart
+{
+    private static readonly string[] CheatPrefixes = ["POKE", "CHEAT", "TRAIN", "HACK"];
+    private static readonly string[] CheatExtensions = ["POK", "BAK"];
+    private static readonly string[] Runnable = ["", "BAS", "BIN"];
+
+    /// <summary>
+    /// Chooses the command for a disk.
+    /// </summary>
+    /// <param name="disk">The disk in drive A.</param>
+    /// <param name="imageName">The image's file name (inside a zip, the entry's), for the name match.</param>
+    /// <param name="run">The <c>--run</c> option: a file name, <c>cpm</c>, <c>none</c>, or null for automatic.</param>
+    public static AutoStartChoice Choose(DskImage disk, string imageName, string? run = null)
+    {
+        // 1. Told what to run.
+        if (run is not null)
+        {
+            return run.ToLowerInvariant() switch
+            {
+                "none" => new AutoStartChoice(null, "--run=none: boot only"),
+                "cpm" => new AutoStartChoice("|CPM\n", "--run=cpm"),
+                _ => new AutoStartChoice(RunCommand(run.ToUpperInvariant()), $"--run={run}"),
+            };
+        }
+
+        var directory = AmsdosDirectory.Read(disk);
+        var files = directory.Files.Where(f => f.User == 0 && !f.Hidden && !IsCheat(f)).ToList();
+        var runnable = files.Where(f => Runnable.Contains(f.Extension)).ToList();
+
+        // 2. A system disk with nothing AMSDOS can run: CP/M, whose boot starts the game.
+        if (directory.Format == DiskFormat.System && runnable.Count == 0)
+            return new AutoStartChoice("|CPM\n", "a system format disk with no BASIC or binary files: CP/M");
+        if (directory.Format == DiskFormat.Unknown && directory.Files.Count == 0 && IsCpmBootable(disk))
+            return new AutoStartChoice("|CPM\n", "no AMSDOS directory, but a CP/M boot sector");
+
+        // 3. DISC or DISK: AMSDOS tries a blank extension, then .BAS, then .BIN.
+        if (runnable.FirstOrDefault(f => f.Name is "DISC" or "DISK") is { } disc)
+            return new AutoStartChoice(RunCommand(disc.Name), $"{disc.FullName}: the conventional loader name");
+
+        // 4. One BASIC program.
+        var basic = runnable.Where(f => f.Extension == "BAS").ToList();
+        if (basic.Count == 1)
+            return new AutoStartChoice(RunCommand(basic[0].FullName), $"{basic[0].FullName}: the only BASIC program");
+
+        // 5. A file named like the image.
+        string normalised = NormaliseImageName(imageName);
+        var named = runnable
+            .Where(f => f.Name.Length >= 4 && normalised.StartsWith(f.Name, StringComparison.Ordinal))
+            .OrderByDescending(f => f.Name.Length)
+            .ThenBy(f => Array.IndexOf(["BAS", "BIN", ""], f.Extension))
+            .FirstOrDefault();
+        if (named is not null)
+            return new AutoStartChoice(RunCommand(named.FullName), $"{named.FullName}: named like the image");
+
+        // 6. One binary file.
+        var binary = runnable.Where(f => f.Extension == "BIN").ToList();
+        if (binary.Count == 1)
+            return new AutoStartChoice(RunCommand(binary[0].FullName), $"{binary[0].FullName}: the only binary file");
+
+        // 7. One file with a blank extension.
+        var blank = runnable.Where(f => f.Extension == "").ToList();
+        if (blank.Count == 1)
+            return new AutoStartChoice(RunCommand(blank[0].Name), $"{blank[0].Name}: the only file with no extension");
+
+        // 8. List the files and leave it to the player.
+        return new AutoStartChoice("CAT\n", "no rule matched: listing the files");
+    }
+
+    /// <summary><c>RUN"NAME</c>: it runs BASIC and binary files alike.</summary>
+    private static string RunCommand(string fileName) => $"RUN\"{fileName}\n";
+
+    private static bool IsCheat(AmsdosFile file) =>
+        CheatPrefixes.Any(p => file.Name.StartsWith(p, StringComparison.Ordinal)) || CheatExtensions.Contains(file.Extension);
+
+    /// <summary>
+    /// The image name for matching: bracketed and parenthesised parts removed,
+    /// then everything but letters and digits, upper-cased.
+    /// "Bruce Lee (1984)(US Gold)[t SJG].dsk" becomes BRUCELEE.
+    /// </summary>
+    public static string NormaliseImageName(string imageName)
+    {
+        string name = Path.GetFileNameWithoutExtension(imageName);
+        name = Brackets().Replace(name, "");
+        var result = new StringBuilder();
+        foreach (char c in name)
+            if (char.IsAsciiLetterOrDigit(c)) result.Append(char.ToUpperInvariant(c));
+        return result.ToString();
+    }
+
+    /// <summary>A disk whose first track holds a CP/M boot sector (&amp;41 on a system disk).</summary>
+    private static bool IsCpmBootable(DskImage disk) => disk.Track(0, 0).Sectors.Any(s => s.R == 0x41);
+
+    [GeneratedRegex(@"\([^)]*\)|\[[^\]]*\]")]
+    private static partial Regex Brackets();
+}

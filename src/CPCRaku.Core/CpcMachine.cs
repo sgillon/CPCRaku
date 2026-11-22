@@ -36,7 +36,12 @@ public sealed class CpcMachine : IIoBus
 
     private const byte EiOpcode = 0xFB;
 
+    /// <summary>KM WAIT CHAR's entry in the firmware's RAM jumpblock.</summary>
+    private const int KmWaitCharJump = 0xBB06;
+    private const byte LowJumpOpcode = 0xCF;   // RST 1: a jump into the lower ROM
+
     private bool _afterEi;
+    private int _keyWaitAddress = -1;
 
     public CpcMachine(CpcModel model, SystemRoms roms)
     {
@@ -84,6 +89,16 @@ public sealed class CpcMachine : IIoBus
     /// <summary>Interrupts the CPU has accepted since reset (300 a second, normally).</summary>
     public long InterruptsAccepted { get; private set; }
 
+    /// <summary>
+    /// Set when the firmware starts waiting for a key (KM WAIT CHAR), as BASIC
+    /// does at its <c>Ready</c> prompt. Cleared by whoever is watching for it.
+    /// </summary>
+    /// <remarks>
+    /// The routine's address comes from the firmware's own jumpblock in RAM,
+    /// so it works with any OS ROM (&amp;1BBF on the 6128, &amp;1A3C on the 464).
+    /// </remarks>
+    public bool HasWaitedForKey { get; set; }
+
     /// <summary>The picture: <see cref="Video.Screen.Width"/> × <see cref="Video.Screen.Height"/>.</summary>
     public FrameBuffer Picture => Screen.Frame;
 
@@ -98,6 +113,8 @@ public sealed class CpcMachine : IIoBus
         Fdc?.Reset();
         Cpu.Reset();
         _afterEi = false;
+        _keyWaitAddress = -1;
+        HasWaitedForKey = false;
         Microseconds = Frame = InterruptsAccepted = 0;
     }
 
@@ -116,6 +133,7 @@ public sealed class CpcMachine : IIoBus
     public void RunFrame()
     {
         Typing.NextFrame(Keyboard);
+        _keyWaitAddress = FindKeyWaitAddress();
         long target = Screen.FramesCompleted + 1;
         long limit = Microseconds + 2 * MicrosecondsPerFrame;
         while (Screen.FramesCompleted < target && Microseconds < limit) Step();
@@ -135,6 +153,7 @@ public sealed class CpcMachine : IIoBus
         }
         else
         {
+            if (Cpu.PC == _keyWaitAddress && Memory.LowerRomEnabled) HasWaitedForKey = true;
             _afterEi = !Cpu.Halted && Memory.Read(Cpu.PC) == EiOpcode;
             cycles = Cpu.Step();
         }
@@ -148,6 +167,15 @@ public sealed class CpcMachine : IIoBus
         }
         Microseconds += microseconds;
         return microseconds;
+    }
+
+    /// <summary>Where KM WAIT CHAR is in the lower ROM, once the firmware has set up its jumpblock.</summary>
+    private int FindKeyWaitAddress()
+    {
+        var bank = Memory.Bank(KmWaitCharJump >> 14);
+        int at = KmWaitCharJump & 0x3FFF;
+        if (bank[at] != LowJumpOpcode) return -1;
+        return (bank[at + 1] | bank[at + 2] << 8) & 0x3FFF;
     }
 
     // I/O ports are decoded by single address lines (active low), so one

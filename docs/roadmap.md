@@ -168,6 +168,25 @@ first video checks against WinAPE.
 **Done when** `CPCRaku "Ghostbusters (1985)(Activision).dsk"` goes
 straight into the game.
 
+**Progress (2026-11-22):**
+- Done: the AMSDOS directory, skipping junk entries. See
+  [amsdos-directory.md](developer/amsdos-directory.md).
+- Done: the autostart rules, which pick the expected program on all 23
+  example disk titles. `--run=FILE|cpm|none` overrides them.
+- Done: the command is typed once the firmware is waiting at `Ready`
+  (found from its own jumpblock), behind a black screen at full speed. The
+  screen appears when the software changes the display, waits for a key,
+  or has left the disk idle for 3 seconds. See
+  [autostart.md](developer/autostart.md).
+- Done: in headless runs, Ghostbusters, Elite, Switchblade and Mission
+  Genocide start by themselves, and both CP/M disks boot through `|CPM`.
+- Done: the first two gamepads are joysticks 0 and 1.
+- Done: `.zip` files holding a disk image (the first, if there are
+  several).
+- Done: 162 tests, including the rules, the directory's junk handling,
+  autostart in a running machine, and (locally) all 23 titles' choices.
+- Waiting: checked by hand in the window, with a gamepad.
+
 ## v0.4: the file layer
 
 The file store with the current-disk rules (shared and disk-specific

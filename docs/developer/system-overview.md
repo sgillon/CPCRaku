@@ -13,6 +13,7 @@ them starts (see [the roadmap](../roadmap.md)):
 |---|---|
 | `gate-array.md`, `crtc-6845.md`, `ppi-8255.md`, `keyboard.md` | v0.1 |
 | `fdc-765.md`, `dsk-format.md`, `ay-3-8912.md` | v0.2 |
+| `autostart.md`, `amsdos-directory.md` | v0.3 |
 | `firmware-jumpblock.md`, `amsdos.md` | v0.4 |
 | `cdt-format.md`, `tape-signal.md` | v0.5 |
 

@@ -26,9 +26,18 @@ and &1D69 (464), 80 bytes each for normal, shifted and control.
 `KeyboardLayout` holds the normal and shifted tables, and a test checks them
 against both ROMs. In row 9, the table calls fire 2 "X" and fire 1 "Z".
 
-Joystick 1 shares row 6: **⚠ verify in v0.3** that its bits are in the same
-order as joystick 0's (up, down, left, right, fire 2, fire 1 on keys 6, 5,
-R, T, G, F).
+Joystick 1 shares row 6, with its bits in the same order as joystick 0's:
+up, down, left, right, fire 2 and fire 1 on keys 6, 5, R, T, G and F.
+**⚠ verify** with a two-player game and two gamepads.
+
+## Joysticks (SdlJoysticks)
+
+- The first gamepad is joystick 0, and the second is joystick 1.
+- Directions come from the d-pad or the left stick (pushed past halfway).
+  A or X is fire 1, and B or Y is fire 2.
+- `Keyboard.SetJoystick` keeps the joysticks as a layer of their own
+  (`JoystickState`, bits as in the row). So the keys and the pad can be used
+  together, and pressing joystick 1 is the same as pressing its keys.
 
 ## Typing by character
 
@@ -79,6 +88,6 @@ For `--type` and, later, autostart commands:
   every release, even of the same key twice.
 - This layer is separate from the player's keys (`Keyboard.SetTyped`), and
   the two are combined when the row is read.
-- At 4 frames a character, typing is slow (12.5 characters a second). v0.3's
-  autostart wants it faster: running warp while typing, or putting the
-  command straight into the firmware's key buffer.
+- At 4 frames a character, typing is slow (12.5 characters a second).
+  Autostart types behind a black screen at full speed, so the player
+  doesn't wait (see [autostart.md](autostart.md)).

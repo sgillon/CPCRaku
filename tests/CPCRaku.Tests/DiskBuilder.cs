@@ -84,11 +84,20 @@ internal static class DiskBuilder
     /// &amp;C9) holding the given files, written without AMSDOS headers, as
     /// ASCII files are.
     /// </summary>
-    public static DskImage AmsdosData(params (string Name, byte[] Content)[] files)
+    public static DskImage AmsdosData(params (string Name, byte[] Content)[] files) => Amsdos(system: false, files);
+
+    /// <summary>
+    /// An AMSDOS disk in data format, or system format (sector IDs &amp;41 to
+    /// &amp;49, the directory on track 2 after the two reserved tracks).
+    /// </summary>
+    public static DskImage Amsdos(bool system, params (string Name, byte[] Content)[] files)
     {
         const int Cylinders = 40, SectorsPerTrack = 9, SectorSize = 512, BlockSize = 1024;
+        int reserved = system ? 2 * SectorsPerTrack * SectorSize : 0;
+        int firstId = system ? 0x41 : 0xC1;
         var disk = new byte[Cylinders * SectorsPerTrack * SectorSize];
         Array.Fill(disk, (byte)0xE5);
+        var data = disk.AsSpan(reserved);
 
         int block = 2;   // blocks 0 and 1 hold the directory
         int entry = 0;
@@ -99,23 +108,47 @@ internal static class DiskBuilder
             int blocks = (content.Length + BlockSize - 1) / BlockSize;
             if (blocks > 16) throw new ArgumentException("Files over 16K need more directory entries.");
             int at = entry++ * 32;
-            disk[at] = 0;   // user 0
-            Encoding.ASCII.GetBytes(parts[0].PadRight(8)).CopyTo(disk, at + 1);
-            Encoding.ASCII.GetBytes((parts.Length > 1 ? parts[1] : "").PadRight(3)).CopyTo(disk, at + 9);
-            disk[at + 12] = disk[at + 13] = disk[at + 14] = 0;
-            disk[at + 15] = (byte)records;
-            Array.Clear(disk, at + 16, 16);
-            for (int b = 0; b < blocks; b++) disk[at + 16 + b] = (byte)(block + b);
-            content.CopyTo(disk, block * BlockSize);
+            data[at] = 0;   // user 0
+            Encoding.ASCII.GetBytes(parts[0].PadRight(8)).CopyTo(data[(at + 1)..]);
+            Encoding.ASCII.GetBytes((parts.Length > 1 ? parts[1] : "").PadRight(3)).CopyTo(data[(at + 9)..]);
+            data[at + 12] = data[at + 13] = data[at + 14] = 0;
+            data[at + 15] = (byte)records;
+            data.Slice(at + 16, 16).Clear();
+            for (int b = 0; b < blocks; b++) data[at + 16 + b] = (byte)(block + b);
+            content.CopyTo(data[(block * BlockSize)..]);
             block += blocks;
         }
 
         var bytes = Standard(Cylinders, c =>
             Enumerable.Range(0, SectorsPerTrack)
-                .Select(i => new TestSector((byte)c, 0, (byte)(0xC1 + i), 2,
+                .Select(i => new TestSector((byte)c, 0, (byte)(firstId + i), 2,
                     disk.AsSpan((c * SectorsPerTrack + i) * SectorSize, SectorSize).ToArray()))
                 .ToList());
         return DskImage.Parse(bytes, "test.dsk");
+    }
+
+    /// <summary>Overwrites directory entry <paramref name="index"/> (32 bytes) of a disk made by <see cref="Amsdos"/>.</summary>
+    public static void SetDirectoryEntry(DskImage disk, int index, byte[] entry, bool system = false)
+    {
+        int track = system ? 2 : 0, firstId = system ? 0x41 : 0xC1;
+        var sector = disk.Track(track, 0).Sectors.Single(s => s.R == firstId + index * 32 / 512);
+        entry.CopyTo(sector.Copies[0], index * 32 % 512);
+    }
+
+    /// <summary>A directory entry: user, name, extension (with attribute bits set as asked), records and blocks.</summary>
+    public static byte[] Entry(int user, string name, string extension, int records = 1, bool hidden = false,
+        bool readOnly = false, int extent = 0, params byte[] blocks)
+    {
+        var entry = new byte[32];
+        entry[0] = (byte)user;
+        Encoding.ASCII.GetBytes(name.PadRight(8)).CopyTo(entry, 1);
+        Encoding.ASCII.GetBytes(extension.PadRight(3)).CopyTo(entry, 9);
+        if (readOnly) entry[9] |= 0x80;
+        if (hidden) entry[10] |= 0x80;
+        entry[12] = (byte)extent;
+        entry[15] = (byte)records;
+        (blocks.Length > 0 ? blocks : [2]).CopyTo(entry, 16);
+        return entry;
     }
 
     /// <summary>A BASIC program as an ASCII file: CR LF line ends, ended with &amp;1A.</summary>

@@ -1,4 +1,5 @@
 using CPCRaku.Core;
+using CPCRaku.Core.Launch;
 using CPCRaku.Core.Video;
 using CPCRaku.Sdl;
 using SDL;
@@ -13,9 +14,12 @@ namespace CPCRaku;
 /// key.
 /// </summary>
 /// <remarks>
-/// The sound card sets the pace: each frame's samples are queued, then the
-/// loop waits until the queue is down to two frames. With no sound device it
-/// paces by the clock instead.
+/// <para>The sound card sets the pace: each frame's samples are queued, then
+/// the loop waits until the queue is down to two frames. With no sound device
+/// it paces by the clock instead.</para>
+/// <para>While autostart is typing the command and the software is starting,
+/// the screen stays black and the machine runs as fast as it can (emulated
+/// time is unchanged, so the software can't tell).</para>
 /// </remarks>
 internal static unsafe class WindowMode
 {
@@ -24,8 +28,12 @@ internal static unsafe class WindowMode
     private const int SamplesPerFrame = SdlAudio.SampleRate * CpcMachine.MicrosecondsPerFrame / 1_000_000;
     private const int QueueTarget = SamplesPerFrame * 2;
 
+    /// <summary>While hidden, run frames for this long between looks at the window.</summary>
+    private const ulong WarpSliceNs = 15_000_000;
+
     /// <param name="maxFrames">Stop after this many frames (0 = run until quit).</param>
-    public static int Run(CpcMachine machine, int scale, long maxFrames, string? screenshotPath, string? typeText, long typeAt)
+    public static int Run(CpcMachine machine, AutoStarter? autoStart, int scale, long maxFrames, string? screenshotPath,
+        string? typeText, long typeAt)
     {
         string model = machine.Model == CpcModel.Cpc464 ? "464" : "6128";
         using var video = new SdlVideo($"CPCRaku - CPC {model}", Screen.Width, Screen.Height, Screen.Width, Screen.DisplayHeight, scale);
@@ -33,6 +41,8 @@ internal static unsafe class WindowMode
         using var audio = OpenAudio();
         var samples = new float[SamplesPerFrame * 4 * SdlAudio.Channels];
         var keyboard = new SdlKeyboard();
+        var black = new FrameBuffer(Screen.Width, Screen.Height);
+        Array.Fill(black.Pixels, 0xFF000000u);
         SDL_StartTextInput(video.Window);
 
         bool quit = false;
@@ -66,8 +76,28 @@ internal static unsafe class WindowMode
             quitHeld = comboDown ? quitHeld + 1 : 0;
             if (quitHeld >= QuitHoldFrames) quit = true;
 
+            if (autoStart?.Hidden == true)
+            {
+                // Starting: run flat out behind a black screen, ignoring the
+                // player's keys and throwing the sound away.
+                machine.Keyboard.ReleaseAll();
+                ulong sliceEnd = SDL_GetTicksNS() + WarpSliceNs;
+                do
+                {
+                    autoStart.BeforeFrame(machine);
+                    machine.RunFrame();
+                    machine.Ay.ReadSamples(samples);
+                }
+                while (autoStart.Hidden && SDL_GetTicksNS() < sliceEnd && !(maxFrames > 0 && machine.Frame >= maxFrames));
+                video.Present(autoStart.Hidden ? black : machine.Picture);
+                if (!autoStart.Hidden) nextFrame = SDL_GetTicksNS();
+                if (maxFrames > 0 && machine.Frame >= maxFrames) quit = true;
+                continue;
+            }
+
             if (typeText is not null && machine.Frame == typeAt) Program.Type(machine, typeText);
             keyboard.Apply(machine.Keyboard);
+            SdlJoysticks.Apply(pads, machine.Keyboard);
             machine.RunFrame();
             video.Present(machine.Picture);
 

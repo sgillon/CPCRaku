@@ -56,6 +56,9 @@ public sealed class Fdc765
 
     public FloppyDrive[] Drives { get; } = [new FloppyDrive(), new FloppyDrive()];
 
+    /// <summary>Commands executed since reset: a cheap way to see that the disk is in use.</summary>
+    public long CommandsExecuted { get; private set; }
+
     /// <summary>The motor line, shared by both drives (port &amp;FA7E bit 0).</summary>
     public bool MotorOn
     {
@@ -70,6 +73,7 @@ public sealed class Fdc765
         _op = Op.None;
         _seekResults.Clear();
         MotorOn = false;
+        CommandsExecuted = 0;
     }
 
     /// <summary>The main status register (&amp;FB7E).</summary>
@@ -140,6 +144,7 @@ public sealed class Fdc765
 
     private void Execute()
     {
+        CommandsExecuted++;
         byte command = _command[0];
         _drive = _command[1] & 1;
         _head = (_command[1] >> 2) & 1;

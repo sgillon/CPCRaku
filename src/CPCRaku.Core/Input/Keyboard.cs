@@ -5,17 +5,21 @@ namespace CPCRaku.Core.Input;
 /// AY's I/O port. A pressed key reads as 0.
 /// </summary>
 /// <remarks>
-/// Two layers are combined: the keys the player holds, and one key (with or
-/// without SHIFT) from a <see cref="TypingQueue"/> typing for them. A key is
-/// down if either layer holds it.
+/// Three layers are combined: the keys the player holds, one key (with or
+/// without SHIFT) from a <see cref="TypingQueue"/> typing for them, and the
+/// two joysticks. A key is down if any layer holds it.
 /// </remarks>
 public sealed class Keyboard
 {
     public const int Rows = 10;
 
     private readonly byte[] _rows = new byte[Rows];
+    private readonly JoystickState[] _joysticks = new JoystickState[2];
     private CpcKey? _typedKey;
     private bool _typedShift;
+
+    /// <summary>The rows the joysticks are wired to: joystick 0 has row 9 to itself, joystick 1 shares row 6 with keys.</summary>
+    private static readonly int[] JoystickRows = [9, 6];
 
     public Keyboard() => ReleaseAll();
 
@@ -41,6 +45,11 @@ public sealed class Keyboard
         _typedShift = shift && key is not null;
     }
 
+    /// <summary>Sets what joystick 0 or 1 is doing.</summary>
+    public void SetJoystick(int index, JoystickState state) => _joysticks[index] = state;
+
+    public JoystickState Joystick(int index) => _joysticks[index];
+
     /// <summary>The row as the CPU reads it; rows 10 to 15 have nothing on them.</summary>
     public byte ReadRow(int row)
     {
@@ -48,6 +57,24 @@ public sealed class Keyboard
         int value = _rows[row];
         if (_typedKey is CpcKey key && (int)key >> 3 == row) value &= ~(1 << ((int)key & 7));
         if (_typedShift && row == (int)CpcKey.Shift >> 3) value &= ~(1 << ((int)CpcKey.Shift & 7));
+        if (row == JoystickRows[0]) value &= ~(int)_joysticks[0];
+        else if (row == JoystickRows[1]) value &= ~(int)_joysticks[1];
         return (byte)value;
     }
+}
+
+/// <summary>
+/// A joystick's switches, as bits of its keyboard row: up, down, left, right,
+/// fire 2, fire 1 (bits 0 to 5), on both joysticks.
+/// </summary>
+[Flags]
+public enum JoystickState : byte
+{
+    None = 0,
+    Up = 0x01,
+    Down = 0x02,
+    Left = 0x04,
+    Right = 0x08,
+    Fire2 = 0x10,
+    Fire1 = 0x20,
 }

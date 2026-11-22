@@ -1,4 +1,5 @@
 using CPCRaku.Core;
+using CPCRaku.Core.Launch;
 using CPCRaku.Core.Media;
 using CPCRaku.Core.Memory;
 using CPCRaku.Sdl;
@@ -12,13 +13,14 @@ internal static unsafe class Program
     private const string Usage = """
         CPCRaku - an Amstrad CPC 6128 and 464 emulator.
 
-        Early development: CPCRaku boots to BASIC and reads disks, but doesn't
-        start software by itself yet: type CAT and RUN"NAME at the prompt.
-        See docs/roadmap.md.
+        Early development: CPCRaku starts the software on a disk by itself, but
+        can't use tapes or several disks yet. See docs/roadmap.md.
 
         Usage:
-          CPCRaku [image.dsk] [options]
-              Start the CPC at the BASIC prompt, with the disk in drive A.
+          CPCRaku <image.dsk|archive.zip> [options]
+              Put the disk in drive A and start the software on it.
+          CPCRaku [options]
+              Start the CPC at the BASIC prompt.
           CPCRaku --sdl-test [--display=N] [--frames=N]
               Check the window, sound, keyboard and gamepads (no emulation).
           CPCRaku --about
@@ -27,6 +29,9 @@ internal static unsafe class Program
 
         Options:
           --model=6128|464      The machine (default 6128).
+          --run=FILE|cpm|none   What to start: a file on the disk, CP/M, or
+                                nothing (just boot). Chosen automatically if
+                                left out.
           --display=N           Window scale, 1 to 3 (default 1).
           --frames=N            Stop after N frames (50 a second).
           --headless            No window: run --frames frames (default 250) and stop.
@@ -56,7 +61,7 @@ internal static unsafe class Program
         int scale = 1;
         long frames = -1, typeAt = DefaultTypeAt;
         var model = CpcModel.Cpc6128;
-        string? mediaPath = null, screenshotPath = null, wavPath = null, typeText = null;
+        string? mediaPath = null, screenshotPath = null, wavPath = null, typeText = null, run = null;
 
         foreach (var arg in args)
         {
@@ -70,6 +75,7 @@ internal static unsafe class Program
                 model = m == "464" ? CpcModel.Cpc464 : CpcModel.Cpc6128;
             else if (TryValue(arg, "--screenshot=", out var shot) && shot.Length > 0) screenshotPath = shot;
             else if (TryValue(arg, "--wav=", out var wav) && wav.Length > 0) wavPath = wav;
+            else if (TryValue(arg, "--run=", out var r) && r.Length > 0) run = r;
             else if (TryValue(arg, "--type=", out var text)) typeText = Unescape(text);
             else if (TryValue(arg, "--type-at=", out var at) && long.TryParse(at, out typeAt) && typeAt >= 0) { }
             else if (!arg.StartsWith('-') && mediaPath is null) mediaPath = arg;
@@ -80,22 +86,26 @@ internal static unsafe class Program
         if (sdlTest) return RunSdlTest(scale, Math.Max(frames, 0));
         if (headless) _consoleOnly = true;
 
-        DskImage? disk = null;
+        LoadedDisk? disk = null;
+        AutoStarter? autoStart = null;
         if (mediaPath is not null)
         {
-            if (!Path.GetExtension(mediaPath).Equals(".dsk", StringComparison.OrdinalIgnoreCase))
-                return Fail($"CPCRaku can only open disk images (.dsk) so far, so it can't open {Path.GetFileName(mediaPath)}.\n" +
-                            "This is an early development build: see docs/roadmap.md.");
             if (model == CpcModel.Cpc464)
                 return Fail("The CPC 464 has no disk drive, so it can't use a disk image. Leave out --model=464.");
             try
             {
-                disk = DskImage.Load(mediaPath);
+                disk = MediaLoader.LoadDisk(mediaPath, Console.Error.WriteLine);
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
             {
                 return Fail($"Can't open {Path.GetFileName(mediaPath)}: {ex.Message}");
             }
+
+            var choice = AutoStart.Choose(disk.Disk, disk.Name, run);
+            Console.WriteLine(choice.Command is null
+                ? $"Autostart: nothing ({choice.Reason})."
+                : $"Autostart: {choice.Command.TrimEnd()} ({choice.Reason}).");
+            if (choice.Command is not null) autoStart = new AutoStarter(choice.Command);
         }
 
         CpcMachine machine;
@@ -103,15 +113,15 @@ internal static unsafe class Program
         {
             var roms = SystemRoms.Load(Path.Combine(AppContext.BaseDirectory, "roms"), model, Console.Error.WriteLine);
             machine = new CpcMachine(model, roms);
-            if (disk is not null) machine.InsertDisk(0, disk);
+            if (disk is not null) machine.InsertDisk(0, disk.Disk);
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException)
         {
             return Fail(ex.Message);
         }
 
-        if (headless) return HeadlessMode.Run(machine, frames < 0 ? 250 : frames, screenshotPath, wavPath, typeText, typeAt);
-        return RunWindow(machine, scale, Math.Max(frames, 0), screenshotPath, typeText, typeAt);
+        if (headless) return HeadlessMode.Run(machine, autoStart, frames < 0 ? 250 : frames, screenshotPath, wavPath, typeText, typeAt);
+        return RunWindow(machine, autoStart, scale, Math.Max(frames, 0), screenshotPath, typeText, typeAt);
     }
 
     /// <summary>When --type starts, unless --type-at says otherwise: after the machine has booted.</summary>
@@ -137,13 +147,14 @@ internal static unsafe class Program
         return result.ToString();
     }
 
-    private static int RunWindow(CpcMachine machine, int scale, long frames, string? screenshotPath, string? typeText, long typeAt)
+    private static int RunWindow(CpcMachine machine, AutoStarter? autoStart, int scale, long frames, string? screenshotPath,
+        string? typeText, long typeAt)
     {
         if (!SDL_Init(SDL_InitFlags.SDL_INIT_VIDEO | SDL_InitFlags.SDL_INIT_AUDIO | SDL_InitFlags.SDL_INIT_GAMEPAD))
             return Fail(SdlError.From(nameof(SDL_Init)).Message);
         try
         {
-            return WindowMode.Run(machine, scale, frames, screenshotPath, typeText, typeAt);
+            return WindowMode.Run(machine, autoStart, scale, frames, screenshotPath, typeText, typeAt);
         }
         catch (Exception ex)
         {
