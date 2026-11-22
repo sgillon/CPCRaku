@@ -55,12 +55,17 @@ milestone builds and tests on both platforms from day one.
 
 **Done when** CI passes on both platforms and the SDL trial runs on each.
 
-**Progress (2026-11-22):** done, apart from a hands-on Linux check.
+**Progress (2026-11-22):** done, apart from gamepads on Linux.
 - Done: CI passes on Windows x64 and Linux x64. That covers the build, 20
   tests, the ROM check, the SDL smoke test and a self-contained publish.
 - Done: `--sdl-test` checked with a real window on Windows.
-- Waiting: `--sdl-test` with a real window, sound and gamepad on Linux
-  (desktop or WSLg).
+- Done: checked by hand on Ubuntu 26.04 under WSLg. The build, all tests
+  (screenshots identical to Windows), `--sdl-test` with its window and tone,
+  and the emulator's window and keyboard all work. It needs
+  `dotnet-sdk-10.0` and `libpulse0` (for sound); `libdecor-0-0` gives the
+  window a title bar under Wayland.
+- Waiting: gamepads on Linux. WSL has no USB input devices, so this waits
+  for a check on real Linux hardware.
 
 ## v0.1: boot to BASIC
 
@@ -113,7 +118,7 @@ colours.
   [keyboard.md](developer/keyboard.md).
 - Done: WinAPE's colour levels (see
   [gate-array.md](developer/gate-array.md#colour-levels)).
-- Waiting (from Milestone 0): the hands-on Linux check.
+- Done: the window and keyboard checked by hand on Linux (WSLg).
 - Simplified for later: exact instruction timings, other CRTC types, and
   aspect correction beyond doubling the rows. Typing runs at 4 frames a
   character, so v0.3's autostart needs it faster.
