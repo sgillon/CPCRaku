@@ -8,9 +8,9 @@ namespace CPCRaku.Core.Video;
 /// </summary>
 /// <remarks>
 /// The gate array is programmed with its own hardware colour numbers (0 to 31,
-/// some repeated), not these. That mapping arrives with the gate array in v0.1.
-/// The half level is a plain 50% here; a real monitor's levels can be tuned
-/// later if pictures look wrong against WinAPE.
+/// five of them repeats): see <see cref="HardwareToFirmware"/>. The half
+/// level is a plain 50% here; a real monitor's levels can be tuned later if
+/// pictures look wrong against WinAPE.
 /// </remarks>
 public static class CpcPalette
 {
@@ -20,6 +20,20 @@ public static class CpcPalette
 
     /// <summary>ARGB for each firmware colour number, 0 to 26.</summary>
     public static readonly uint[] Firmware = Build();
+
+    /// <summary>
+    /// The firmware colour number for each gate array hardware colour number
+    /// (0 to 31). It's the inverse of the firmware's own table (OS ROM &amp;0D99
+    /// on the 6128, &amp;0D93 on the 464), which the tests check.
+    /// </summary>
+    public static readonly byte[] HardwareToFirmware =
+    [
+        13, 13, 19, 25, 1, 7, 10, 16, 7, 25, 24, 26, 6, 8, 15, 17,
+        1, 19, 18, 20, 0, 2, 9, 11, 4, 22, 21, 23, 3, 5, 12, 14,
+    ];
+
+    /// <summary>ARGB for each gate array hardware colour number, 0 to 31.</summary>
+    public static readonly uint[] Hardware = [.. HardwareToFirmware.Select(f => Firmware[f])];
 
     /// <summary>The firmware names for each colour number, as in the CPC manuals.</summary>
     public static readonly string[] Names =

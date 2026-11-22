@@ -44,6 +44,13 @@ jobs:
           SDL_AUDIO_DRIVER: dummy
         run: dotnet run --project src/CPCRaku -c Release --no-build -- --sdl-test --frames=25
 
+      # The emulator in its window, booting to BASIC, on the same dummy drivers.
+      - name: Emulator smoke test
+        env:
+          SDL_VIDEO_DRIVER: dummy
+          SDL_AUDIO_DRIVER: dummy
+        run: dotnet run --project src/CPCRaku -c Release --no-build -- --frames=100
+
       - name: Publish
         run: dotnet publish src/CPCRaku -c Release -r ${{ matrix.rid }} --self-contained -o publish/${{ matrix.rid }}
 

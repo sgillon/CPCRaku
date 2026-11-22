@@ -14,9 +14,9 @@ namespace CPCRaku;
 /// </summary>
 internal static unsafe class SdlTestMode
 {
-    // Provisional frame: 768 pixels is the CPC's mode 2 width across a typical
-    // visible area, and 576 is 288 lines doubled. v0.1 settles the real area.
-    private const int FrameWidth = 768, FrameHeight = 576, FramesPerSecond = 50;
+    // The emulator's own frame: mode 2 pixels across, one row per line, shown
+    // with the rows doubled.
+    private const int FrameWidth = Screen.Width, FrameHeight = Screen.Height, FramesPerSecond = 50;
     private const long FrameNs = 1_000_000_000L / FramesPerSecond;
     private const int SamplesPerFrame = SdlAudio.SampleRate / FramesPerSecond;
     private const float ToneHz = 440f, ToneVolume = 0.15f;
@@ -25,7 +25,7 @@ internal static unsafe class SdlTestMode
     /// <param name="maxFrames">Stop after this many frames (0 = run until quit).</param>
     public static int Run(int scale, long maxFrames)
     {
-        using var video = new SdlVideo("CPCRaku SDL test", FrameWidth, FrameHeight, scale);
+        using var video = new SdlVideo("CPCRaku SDL test", FrameWidth, FrameHeight, Screen.Width, Screen.DisplayHeight, scale);
         using var audio = new SdlAudio();
         using var pads = new SdlGamepads();
         SDL_StartTextInput(video.Window);

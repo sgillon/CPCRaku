@@ -6,7 +6,8 @@ namespace CPCRaku.Sdl;
 
 /// <summary>
 /// The emulator window: a streaming texture the size of the machine's frame,
-/// scaled up to the window in whole-number steps with black borders.
+/// stretched to its display size (a CPC frame's rows are doubled), then scaled
+/// up to the window in whole-number steps with black borders.
 /// </summary>
 internal sealed unsafe class SdlVideo : IDisposable
 {
@@ -16,16 +17,20 @@ internal sealed unsafe class SdlVideo : IDisposable
     private bool _fullscreen;
 
     public SdlVideo(string title, int frameWidth, int frameHeight, int scale)
+        : this(title, frameWidth, frameHeight, frameWidth, frameHeight, scale) { }
+
+    /// <param name="displayWidth">The frame's size as shown, before the window scale.</param>
+    public SdlVideo(string title, int frameWidth, int frameHeight, int displayWidth, int displayHeight, int scale)
     {
-        _window = SDL_CreateWindow(title, frameWidth * scale, frameHeight * scale, SDL_WindowFlags.SDL_WINDOW_RESIZABLE);
+        _window = SDL_CreateWindow(title, displayWidth * scale, displayHeight * scale, SDL_WindowFlags.SDL_WINDOW_RESIZABLE);
         if (_window == null) throw SdlError.From(nameof(SDL_CreateWindow));
 
         _renderer = SDL_CreateRenderer(_window, (byte*)null);
         if (_renderer == null) throw SdlError.From(nameof(SDL_CreateRenderer));
 
-        // Keep the frame's own resolution and scale it up in whole steps, so
+        // Keep the display resolution and scale it up in whole steps, so
         // pixels stay square-edged whatever size the window is dragged to.
-        SDL_SetRenderLogicalPresentation(_renderer, frameWidth, frameHeight,
+        SDL_SetRenderLogicalPresentation(_renderer, displayWidth, displayHeight,
             SDL_RendererLogicalPresentation.SDL_LOGICAL_PRESENTATION_INTEGER_SCALE);
 
         _texture = SDL_CreateTexture(_renderer, SDL_PixelFormat.SDL_PIXELFORMAT_ARGB8888,

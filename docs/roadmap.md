@@ -87,6 +87,33 @@ The 6128 in a window, at the `Ready` prompt, with typing.
 **Done when** the 6128 boots to `Ready` and typed BASIC programs run,
 matching WinAPE's screen.
 
+**Progress (2026-11-22):** done, apart from comparing the picture with
+WinAPE.
+- Done: both models boot to `Ready`. BASIC typed in the window runs (checked
+  by hand), and so does BASIC typed by `--type`.
+- Done: the memory, the CPU timing (T-states rounded up to whole
+  microseconds), the interrupt, the gate array, the CRTC (type 0, per
+  character), the PPI and keyboard, and the AY registers.
+- Done: no Z80Core change was needed.
+- Done: the frame is 768 × 272, one row per line, shown and saved with the
+  rows doubled (768 × 544).
+- Done: `--headless`, `--screenshot`, `--type` and `--type-at`.
+- Done: 65 tests. They include tables checked against the ROMs (keyboard,
+  colours, CRTC), frame timing, 300 interrupts a second, RAM
+  configurations, and six approved screenshots (both boot screens and
+  modes 0, 1 and 2).
+- Done: a CI step boots the emulator in its window on SDL's dummy drivers.
+- Done: chip notes [gate-array.md](developer/gate-array.md),
+  [crtc-6845.md](developer/crtc-6845.md),
+  [ppi-8255.md](developer/ppi-8255.md) and
+  [keyboard.md](developer/keyboard.md).
+- Waiting: comparing the framing (border sizes) and colours with WinAPE
+  screenshots.
+- Waiting (from Milestone 0): the hands-on Linux check.
+- Simplified for later: exact instruction timings, other CRTC types, and
+  aspect correction beyond doubling the rows. Typing runs at 4 frames a
+  character, so v0.3's autostart needs it faster.
+
 ## v0.2: disk
 
 - DSK and extended DSK parsing, keeping everything extended DSK can

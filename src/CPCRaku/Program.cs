@@ -1,3 +1,4 @@
+using CPCRaku.Core;
 using CPCRaku.Core.Memory;
 using CPCRaku.Sdl;
 using SDL;
@@ -10,9 +11,12 @@ internal static unsafe class Program
     private const string Usage = """
         CPCRaku - an Amstrad CPC 6128 and 464 emulator.
 
-        Early development: CPCRaku can't run CPC software yet. See docs/roadmap.md.
+        Early development: CPCRaku boots to BASIC, but can't load software yet.
+        See docs/roadmap.md.
 
         Usage:
+          CPCRaku [options]
+              Start the CPC at the BASIC prompt.
           CPCRaku --sdl-test [--display=N] [--frames=N]
               Check the window, sound, keyboard and gamepads (no emulation).
           CPCRaku --about
@@ -20,8 +24,17 @@ internal static unsafe class Program
           CPCRaku --help
 
         Options:
+          --model=6128|464      The machine (default 6128).
           --display=N           Window scale, 1 to 3 (default 1).
-          --frames=N            Stop after N frames.
+          --frames=N            Stop after N frames (50 a second).
+          --headless            No window: run --frames frames (default 250) and stop.
+          --screenshot=FILE     Save the last frame as a PNG.
+          --type=TEXT           Type TEXT on the CPC keyboard; \n is RETURN.
+          --type-at=N           The frame to start typing at (default 100).
+
+        Keys are mapped by character: what a key types on the PC, it types on
+        the CPC. The keypad is the CPC's F0 to F9; Alt or End is COPY; Delete is
+        CLR; F11 or Alt+Enter is full screen.
         """;
 
     private const string RomNotice = """
@@ -36,10 +49,11 @@ internal static unsafe class Program
     private static int Main(string[] args)
     {
         WindowsConsole.Attach();
-        bool sdlTest = false, about = false;
+        bool sdlTest = false, about = false, headless = false;
         int scale = 1;
-        long frames = 0;
-        string? mediaPath = null;
+        long frames = -1, typeAt = DefaultTypeAt;
+        var model = CpcModel.Cpc6128;
+        string? mediaPath = null, screenshotPath = null, typeText = null;
 
         foreach (var arg in args)
         {
@@ -48,16 +62,77 @@ internal static unsafe class Program
             else if (arg == "--about") about = true;
             else if (TryValue(arg, "--display=", out var d) && int.TryParse(d, out scale) && scale is >= 1 and <= 3) { }
             else if (TryValue(arg, "--frames=", out var f) && long.TryParse(f, out frames) && frames >= 0) { }
+            else if (arg == "--headless") headless = true;
+            else if (TryValue(arg, "--model=", out var m) && m is "6128" or "464")
+                model = m == "464" ? CpcModel.Cpc464 : CpcModel.Cpc6128;
+            else if (TryValue(arg, "--screenshot=", out var shot) && shot.Length > 0) screenshotPath = shot;
+            else if (TryValue(arg, "--type=", out var text)) typeText = Unescape(text);
+            else if (TryValue(arg, "--type-at=", out var at) && long.TryParse(at, out typeAt) && typeAt >= 0) { }
             else if (!arg.StartsWith('-') && mediaPath is null) mediaPath = arg;
             else return Fail($"Unrecognised option: {arg}\n\n{Usage}");
         }
 
         if (about) { _consoleOnly = true; return ShowAbout(); }
-        if (sdlTest) return RunSdlTest(scale, frames);
+        if (sdlTest) return RunSdlTest(scale, Math.Max(frames, 0));
+        if (headless) _consoleOnly = true;
         if (mediaPath is not null)
-            return Fail($"CPCRaku can't run CPC software yet, so it can't open {Path.GetFileName(mediaPath)}.\n" +
+            return Fail($"CPCRaku can't load CPC software yet, so it can't open {Path.GetFileName(mediaPath)}.\n" +
                         "This is an early development build: see docs/roadmap.md.");
-        return ShowUsage();
+
+        CpcMachine machine;
+        try
+        {
+            var roms = SystemRoms.Load(Path.Combine(AppContext.BaseDirectory, "roms"), model, Console.Error.WriteLine);
+            machine = new CpcMachine(model, roms);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException)
+        {
+            return Fail(ex.Message);
+        }
+
+        if (headless) return HeadlessMode.Run(machine, frames < 0 ? 250 : frames, screenshotPath, typeText, typeAt);
+        return RunWindow(machine, scale, Math.Max(frames, 0), screenshotPath, typeText, typeAt);
+    }
+
+    /// <summary>When --type starts, unless --type-at says otherwise: after the machine has booted.</summary>
+    private const long DefaultTypeAt = 100;
+
+    /// <summary>Queues text to type, and reports any characters the CPC keyboard can't type.</summary>
+    internal static void Type(CpcMachine machine, string text)
+    {
+        string skipped = machine.Typing.Enqueue(text);
+        if (skipped.Length > 0) Console.Error.WriteLine($"The CPC keyboard can't type these, so they were skipped: {skipped}");
+    }
+
+    /// <summary>Turns \n into a newline (RETURN) and \\ into a backslash.</summary>
+    private static string Unescape(string text)
+    {
+        var result = new System.Text.StringBuilder();
+        for (int i = 0; i < text.Length; i++)
+        {
+            if (text[i] == '\\' && i + 1 < text.Length && text[i + 1] is 'n' or '\\')
+                result.Append(text[++i] == 'n' ? '\n' : '\\');
+            else result.Append(text[i]);
+        }
+        return result.ToString();
+    }
+
+    private static int RunWindow(CpcMachine machine, int scale, long frames, string? screenshotPath, string? typeText, long typeAt)
+    {
+        if (!SDL_Init(SDL_InitFlags.SDL_INIT_VIDEO | SDL_InitFlags.SDL_INIT_GAMEPAD))
+            return Fail(SdlError.From(nameof(SDL_Init)).Message);
+        try
+        {
+            return WindowMode.Run(machine, scale, frames, screenshotPath, typeText, typeAt);
+        }
+        catch (Exception ex)
+        {
+            return Fail(ex.Message);
+        }
+        finally
+        {
+            SDL_Quit();
+        }
     }
 
     private static int RunSdlTest(int scale, long frames)

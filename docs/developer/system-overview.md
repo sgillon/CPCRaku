@@ -23,7 +23,10 @@ them starts (see [the roadmap](../roadmap.md)):
   so every CPU memory access is aligned to a 1 µs boundary. In practice
   every instruction takes a whole number of microseconds ("NOPs"). For
   example `NOP` is 1 µs, `LD A,(nn)` 4 µs, and `PUSH rr` 4 µs (11 T-states
-  on a plain Z80) **⚠ verify against the cpcwiki timing table**.
+  on a plain Z80). For now `CpcMachine` rounds T-states up to a multiple
+  of 4, which is a little fast for some instructions (`PUSH` comes out at
+  3 µs). An exact table comes with demo-level accuracy **⚠ verify against
+  the cpcwiki timing table then**.
 - **CRTC at 1 MHz.** One character (two bytes of screen memory) per
   microsecond.
 - **AY-3-8912 at 1 MHz.**
@@ -40,8 +43,7 @@ them starts (see [the roadmap](../roadmap.md)):
 
 - Writes always go to RAM, even where a ROM is paged in for reading.
 - **Upper ROMs:** BASIC is ROM 0. AMSDOS is ROM 7 (6128, or a 464 with
-  the DDI-1). Selecting a ROM number nothing answers gives BASIC
-  **⚠ verify**.
+  the DDI-1). Selecting a ROM number nothing answers gives BASIC.
 - **Screen memory** is read by the video hardware straight from the base
   64K, whatever the CPU's RAM configuration. It's normally &C000 to
   &FFFF.
@@ -64,7 +66,9 @@ to 3 are the base 64K, and banks 4 to 7 the extra 64K.
 | 6 | 0 | 6 | 2 | 3 |
 | 7 | 0 | 7 | 2 | 3 |
 
-In config 3, the CPU sees bank 3 at &4000 **⚠ verify** what the video sees.
+In config 3, the CPU sees bank 3 at &4000 as well as at &C000 being bank
+7. The video hardware isn't affected by any configuration: it always reads
+the base 64K, so the screen at &C000 is bank 3.
 
 ## I/O ports
 
@@ -112,8 +116,9 @@ the AY, 11 select an AY register.
 A matrix of 10 rows × 8 columns. The row is selected by PPI port C bits 0
 to 3, and the columns are read through the AY-3-8912's I/O port (register
 14). A pressed key reads as 0. Joystick 0 is row 9. Joystick 1 shares row 6
-with keyboard keys, so a second joystick also "presses" those keys
-**⚠ verify the bit order for both joysticks in v0.1**.
+with keyboard keys, so a second joystick also "presses" those keys. Joystick
+0's bit order is confirmed by the firmware's key table. See
+[keyboard.md](keyboard.md).
 
 ## Video
 
@@ -132,14 +137,15 @@ with keyboard keys, so a second joystick also "presses" those keys
 - **Modes:** mode 0 is 160 × 200 in 16 colours, mode 1 is 320 × 200 in 4
   colours, and mode 2 is 640 × 200 in 2 colours. Mode 3 (undocumented)
   is 160 × 200 in 4 colours.
-- **Firmware CRTC settings** **⚠ verify against the firmware ROM**:
+- **Firmware CRTC settings**, checked against both OS ROMs (see
+  [crtc-6845.md](crtc-6845.md)):
 
   | Register | Value | Meaning |
   |---|---|---|
   | R0 | 63 | 64 characters per line (64 µs) |
   | R1 | 40 | 40 characters displayed |
   | R2 | 46 | Horizontal sync position |
-  | R3 | &8E | Sync widths |
+  | R3 | &8E | Sync widths: HSYNC 14 µs, VSYNC 8 lines |
   | R4 | 38 | 39 character rows per frame |
   | R6 | 25 | 25 rows displayed |
   | R7 | 30 | Vertical sync position |
@@ -149,7 +155,7 @@ with keyboard keys, so a second joystick also "presses" those keys
 - **Palette:** 16 pens plus the border, each set to one of 27 colours. The
   firmware numbers colours 0 to 26 as 9 × green + 3 × red + blue, with
   each level 0 to 2 (see `CpcPalette`). The gate array uses its own
-  hardware numbers, written up in `gate-array.md`.
+  hardware numbers, written up in [gate-array.md](gate-array.md).
 
 ## Interrupts
 
@@ -160,11 +166,13 @@ with keyboard keys, so a second joystick also "presses" those keys
   bit 5 of the gate array's line counter, so the next interrupt can't come
   less than 32 lines later.
 - The counter is also brought into step with the vertical sync, 2 lines
-  after VSYNC starts, so the interrupts keep a fixed position in the frame
-  **⚠ verify the exact rule in v0.1**.
-- Z80Core's `HandleInterruptIfPending()` is public. The machine calls it
-  before each `Step()`, and a non-zero return means the interrupt was
-  accepted.
+  after VSYNC starts, so the interrupts keep a fixed position in the frame.
+  As modelled, this gives exactly 300 interrupts a second (a test checks
+  it). See [gate-array.md](gate-array.md).
+- Z80Core latches interrupt requests, but the CPC's interrupt is a level.
+  So the machine requests one only when the CPU will take it, and takes it
+  at once with the public `HandleInterruptIfPending()`. The instruction
+  after `EI` isn't interrupted.
 
 ## Disk
 
