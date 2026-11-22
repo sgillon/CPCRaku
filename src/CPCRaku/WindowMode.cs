@@ -7,14 +7,22 @@ using static SDL.SDL3;
 namespace CPCRaku;
 
 /// <summary>
-/// Runs the machine in a window at the CPC's 50.08 frames a second. F11 or
-/// Alt+Enter toggles full screen; closing the window, or Back + Start held on
-/// a gamepad for a second, quits. Esc is the CPC's ESC key.
+/// Runs the machine in a window at the CPC's 50.08 frames a second, with
+/// sound. F11 or Alt+Enter toggles full screen; closing the window, or
+/// Back + Start held on a gamepad for a second, quits. Esc is the CPC's ESC
+/// key.
 /// </summary>
+/// <remarks>
+/// The sound card sets the pace: each frame's samples are queued, then the
+/// loop waits until the queue is down to two frames. With no sound device it
+/// paces by the clock instead.
+/// </remarks>
 internal static unsafe class WindowMode
 {
     private const long FrameNs = CpcMachine.MicrosecondsPerFrame * 1000L;
     private const int QuitHoldFrames = 50;    // one second
+    private const int SamplesPerFrame = SdlAudio.SampleRate * CpcMachine.MicrosecondsPerFrame / 1_000_000;
+    private const int QueueTarget = SamplesPerFrame * 2;
 
     /// <param name="maxFrames">Stop after this many frames (0 = run until quit).</param>
     public static int Run(CpcMachine machine, int scale, long maxFrames, string? screenshotPath, string? typeText, long typeAt)
@@ -22,6 +30,8 @@ internal static unsafe class WindowMode
         string model = machine.Model == CpcModel.Cpc464 ? "464" : "6128";
         using var video = new SdlVideo($"CPCRaku - CPC {model}", Screen.Width, Screen.Height, Screen.Width, Screen.DisplayHeight, scale);
         using var pads = new SdlGamepads();
+        using var audio = OpenAudio();
+        var samples = new float[SamplesPerFrame * 4 * SdlAudio.Channels];
         var keyboard = new SdlKeyboard();
         SDL_StartTextInput(video.Window);
 
@@ -61,14 +71,26 @@ internal static unsafe class WindowMode
             machine.RunFrame();
             video.Present(machine.Picture);
 
+            int count = machine.Ay.ReadSamples(samples);
+            audio?.Queue(samples.AsSpan(0, count));
+
             if (maxFrames > 0 && machine.Frame >= maxFrames) quit = true;
 
-            // Pace to the CPC's frame rate; if we fall well behind, start afresh
-            // rather than racing to catch up.
-            nextFrame += FrameNs;
-            ulong now = SDL_GetTicksNS();
-            if (now < nextFrame) SDL_DelayNS(nextFrame - now);
-            else if (now - nextFrame > FrameNs * 5) nextFrame = now;
+            if (audio is not null)
+            {
+                // Wait for the sound card to work through the queue.
+                ulong giveUp = SDL_GetTicksNS() + (ulong)FrameNs * 4;
+                while (audio.QueuedSamples > QueueTarget && SDL_GetTicksNS() < giveUp) SDL_DelayNS(500_000);
+            }
+            else
+            {
+                // Pace to the CPC's frame rate; if we fall well behind, start
+                // afresh rather than racing to catch up.
+                nextFrame += FrameNs;
+                ulong now = SDL_GetTicksNS();
+                if (now < nextFrame) SDL_DelayNS(nextFrame - now);
+                else if (now - nextFrame > FrameNs * 5) nextFrame = now;
+            }
         }
 
         if (screenshotPath is not null)
@@ -77,5 +99,18 @@ internal static unsafe class WindowMode
             Console.WriteLine($"Screenshot written to {screenshotPath}.");
         }
         return 0;
+    }
+
+    private static SdlAudio? OpenAudio()
+    {
+        try
+        {
+            return new SdlAudio();
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"No sound: {ex.Message}");
+            return null;
+        }
     }
 }

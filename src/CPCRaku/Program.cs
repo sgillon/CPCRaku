@@ -1,4 +1,5 @@
 using CPCRaku.Core;
+using CPCRaku.Core.Media;
 using CPCRaku.Core.Memory;
 using CPCRaku.Sdl;
 using SDL;
@@ -11,12 +12,13 @@ internal static unsafe class Program
     private const string Usage = """
         CPCRaku - an Amstrad CPC 6128 and 464 emulator.
 
-        Early development: CPCRaku boots to BASIC, but can't load software yet.
+        Early development: CPCRaku boots to BASIC and reads disks, but doesn't
+        start software by itself yet: type CAT and RUN"NAME at the prompt.
         See docs/roadmap.md.
 
         Usage:
-          CPCRaku [options]
-              Start the CPC at the BASIC prompt.
+          CPCRaku [image.dsk] [options]
+              Start the CPC at the BASIC prompt, with the disk in drive A.
           CPCRaku --sdl-test [--display=N] [--frames=N]
               Check the window, sound, keyboard and gamepads (no emulation).
           CPCRaku --about
@@ -29,6 +31,7 @@ internal static unsafe class Program
           --frames=N            Stop after N frames (50 a second).
           --headless            No window: run --frames frames (default 250) and stop.
           --screenshot=FILE     Save the last frame as a PNG.
+          --wav=FILE            With --headless: save the sound as a WAV file.
           --type=TEXT           Type TEXT on the CPC keyboard; \n is RETURN.
           --type-at=N           The frame to start typing at (default 100).
 
@@ -53,7 +56,7 @@ internal static unsafe class Program
         int scale = 1;
         long frames = -1, typeAt = DefaultTypeAt;
         var model = CpcModel.Cpc6128;
-        string? mediaPath = null, screenshotPath = null, typeText = null;
+        string? mediaPath = null, screenshotPath = null, wavPath = null, typeText = null;
 
         foreach (var arg in args)
         {
@@ -66,6 +69,7 @@ internal static unsafe class Program
             else if (TryValue(arg, "--model=", out var m) && m is "6128" or "464")
                 model = m == "464" ? CpcModel.Cpc464 : CpcModel.Cpc6128;
             else if (TryValue(arg, "--screenshot=", out var shot) && shot.Length > 0) screenshotPath = shot;
+            else if (TryValue(arg, "--wav=", out var wav) && wav.Length > 0) wavPath = wav;
             else if (TryValue(arg, "--type=", out var text)) typeText = Unescape(text);
             else if (TryValue(arg, "--type-at=", out var at) && long.TryParse(at, out typeAt) && typeAt >= 0) { }
             else if (!arg.StartsWith('-') && mediaPath is null) mediaPath = arg;
@@ -75,22 +79,38 @@ internal static unsafe class Program
         if (about) { _consoleOnly = true; return ShowAbout(); }
         if (sdlTest) return RunSdlTest(scale, Math.Max(frames, 0));
         if (headless) _consoleOnly = true;
+
+        DskImage? disk = null;
         if (mediaPath is not null)
-            return Fail($"CPCRaku can't load CPC software yet, so it can't open {Path.GetFileName(mediaPath)}.\n" +
-                        "This is an early development build: see docs/roadmap.md.");
+        {
+            if (!Path.GetExtension(mediaPath).Equals(".dsk", StringComparison.OrdinalIgnoreCase))
+                return Fail($"CPCRaku can only open disk images (.dsk) so far, so it can't open {Path.GetFileName(mediaPath)}.\n" +
+                            "This is an early development build: see docs/roadmap.md.");
+            if (model == CpcModel.Cpc464)
+                return Fail("The CPC 464 has no disk drive, so it can't use a disk image. Leave out --model=464.");
+            try
+            {
+                disk = DskImage.Load(mediaPath);
+            }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+            {
+                return Fail($"Can't open {Path.GetFileName(mediaPath)}: {ex.Message}");
+            }
+        }
 
         CpcMachine machine;
         try
         {
             var roms = SystemRoms.Load(Path.Combine(AppContext.BaseDirectory, "roms"), model, Console.Error.WriteLine);
             machine = new CpcMachine(model, roms);
+            if (disk is not null) machine.InsertDisk(0, disk);
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException)
         {
             return Fail(ex.Message);
         }
 
-        if (headless) return HeadlessMode.Run(machine, frames < 0 ? 250 : frames, screenshotPath, typeText, typeAt);
+        if (headless) return HeadlessMode.Run(machine, frames < 0 ? 250 : frames, screenshotPath, wavPath, typeText, typeAt);
         return RunWindow(machine, scale, Math.Max(frames, 0), screenshotPath, typeText, typeAt);
     }
 
@@ -119,7 +139,7 @@ internal static unsafe class Program
 
     private static int RunWindow(CpcMachine machine, int scale, long frames, string? screenshotPath, string? typeText, long typeAt)
     {
-        if (!SDL_Init(SDL_InitFlags.SDL_INIT_VIDEO | SDL_InitFlags.SDL_INIT_GAMEPAD))
+        if (!SDL_Init(SDL_InitFlags.SDL_INIT_VIDEO | SDL_InitFlags.SDL_INIT_AUDIO | SDL_InitFlags.SDL_INIT_GAMEPAD))
             return Fail(SdlError.From(nameof(SDL_Init)).Message);
         try
         {

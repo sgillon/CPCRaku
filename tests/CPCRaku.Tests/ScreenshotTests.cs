@@ -1,4 +1,5 @@
 using CPCRaku.Core;
+using CPCRaku.Core.Media;
 using CPCRaku.Core.Video;
 using Xunit.Abstractions;
 
@@ -25,7 +26,7 @@ public class ScreenshotTests(ITestOutputHelper output)
         { "boot-464", CpcModel.Cpc464, "", 0 },
         { "mode1-program", CpcModel.Cpc6128,
             "10 MODE 1:BORDER 6:INK 1,24:INK 2,20\n" +
-            "20 FOR i=1 TO 12:PEN i MOD 3+1:PRINT i,i*i,\"Hello @+£|\";:NEXT\nRUN\n", 50 },
+            "20 FOR i=1 TO 12:PEN i MOD 3+1:PRINT i,i*i,\"Hello @+£|\";:NEXT\nRUN\n", 150 },
         { "mode0-pens", CpcModel.Cpc6128, "MODE 0:SPEED INK 255,255:FOR i=0 TO 15:PEN i:PAPER 15-i:PRINT \"Pen\";i:NEXT\n", 50 },
         { "mode2-text", CpcModel.Cpc6128, "MODE 2:INK 0,0:INK 1,26:BORDER 13:FOR i=32 TO 255:PRINT CHR$(1);CHR$(i);:NEXT\n", 150 },
         { "464-graphics", CpcModel.Cpc464, "MODE 1:FOR i=0 TO 400 STEP 8:PLOT 0,i,1+i MOD 3:DRAW 639,400-i:NEXT\n", 500 },
@@ -45,7 +46,25 @@ public class ScreenshotTests(ITestOutputHelper output)
         var machine = typed.Length == 0
             ? TestMachines.Create(model).RunTo(TestMachines.BootFrames)
             : TestMachines.BootAndType(model, typed, settleFrames);
+        Verify(name, machine);
+    }
 
+    /// <summary>
+    /// A disk made in memory: <c>CAT</c> lists it, and <c>RUN"HELLO</c> loads and
+    /// runs a BASIC program from it through AMSDOS and the disk controller.
+    /// </summary>
+    [Fact]
+    public void Disk_catalogue_and_run()
+    {
+        var disk = DiskBuilder.AmsdosData(
+            ("HELLO.BAS", DiskBuilder.AsciiBasic("10 MODE 1:PRINT \"Loaded from disk\"", "20 FOR i=1 TO 5:PRINT i;:NEXT")),
+            ("DATA.BIN", DiskBuilder.Filled(5000, 0x42)));
+        Verify("disk-cat", TestMachines.BootAndType(CpcModel.Cpc6128, "CAT\n", 100, disk));
+        Verify("disk-run-hello", TestMachines.BootAndType(CpcModel.Cpc6128, "RUN\"HELLO\n", 150, disk));
+    }
+
+    private void Verify(string name, CpcMachine machine)
+    {
         string approved = Path.Combine(RepoPaths.Root, "tests", "CPCRaku.Tests", "Screenshots", name + ".png");
         if (Environment.GetEnvironmentVariable("CPCRAKU_APPROVE") == "1")
         {

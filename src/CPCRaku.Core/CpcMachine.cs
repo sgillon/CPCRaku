@@ -1,15 +1,18 @@
 using CPCRaku.Core.Audio;
 using CPCRaku.Core.Input;
 using CPCRaku.Core.Io;
+using CPCRaku.Core.Media;
 using CPCRaku.Core.Memory;
+using CPCRaku.Core.Storage;
 using CPCRaku.Core.Video;
 using Z80Core;
 
 namespace CPCRaku.Core;
 
 /// <summary>
-/// A CPC 6128 or 464: the Z80, memory, gate array, CRTC, PPI, AY and keyboard,
-/// stepped together one microsecond at a time.
+/// A CPC 6128 or 464: the Z80, memory, gate array, CRTC, PPI, AY, keyboard
+/// and (on the 6128) the disk controller, stepped together one microsecond at
+/// a time.
 /// </summary>
 /// <remarks>
 /// <para><b>Timing.</b> The gate array holds the Z80 back so that memory
@@ -48,6 +51,7 @@ public sealed class CpcMachine : IIoBus
         Ay = new Ay38912();
         Ppi = new Ppi8255(Ay, () => Crtc.Vsync);
         Ay.ReadPortA = () => Keyboard.ReadRow(Ppi.KeyboardRow);
+        if (model == CpcModel.Cpc6128) Fdc = new Fdc765();
 
         Crtc.HsyncStarted += GateArray.OnHsyncStarted;
         Crtc.HsyncEnded += GateArray.OnHsyncEnded;
@@ -65,6 +69,9 @@ public sealed class CpcMachine : IIoBus
     public Screen Screen { get; }
     public Ppi8255 Ppi { get; }
     public Ay38912 Ay { get; }
+
+    /// <summary>The disk controller: the 6128's built-in one, or null on a 464.</summary>
+    public Fdc765? Fdc { get; }
     public Keyboard Keyboard { get; } = new();
     public TypingQueue Typing { get; } = new();
 
@@ -88,9 +95,18 @@ public sealed class CpcMachine : IIoBus
         Crtc.Reset();
         Ppi.Reset();
         Ay.Reset();
+        Fdc?.Reset();
         Cpu.Reset();
         _afterEi = false;
         Microseconds = Frame = InterruptsAccepted = 0;
+    }
+
+    /// <summary>Puts a disk in drive A (0) or B (1).</summary>
+    /// <exception cref="InvalidOperationException">The machine has no disk drives.</exception>
+    public void InsertDisk(int drive, DskImage disk)
+    {
+        if (Fdc is null) throw new InvalidOperationException("The CPC 464 has no disk drive.");
+        Fdc.Drives[drive].Insert(disk);
     }
 
     /// <summary>
@@ -128,6 +144,7 @@ public sealed class CpcMachine : IIoBus
         {
             Screen.Tick();
             Crtc.Tick();
+            Ay.Tick();
         }
         Microseconds += microseconds;
         return microseconds;
@@ -140,6 +157,8 @@ public sealed class CpcMachine : IIoBus
     {
         if ((port & 0x0800) == 0) return Ppi.Read((port >> 8) & 3);
         if ((port & 0x4000) == 0 && ((port >> 8) & 3) == 3) return Crtc.Read();
+        if ((port & 0x0480) == 0 && Fdc is not null && (port & 0x0100) != 0)
+            return (port & 1) == 0 ? Fdc.ReadStatus() : Fdc.ReadData();
         return 0xFF;
     }
 
@@ -156,5 +175,11 @@ public sealed class CpcMachine : IIoBus
         }
         if ((port & 0x2000) == 0) Memory.SelectUpperRom(value);
         if ((port & 0x0800) == 0) Ppi.Write((port >> 8) & 3, value);
+        if ((port & 0x0480) == 0 && Fdc is not null)
+        {
+            // &FA7E: the motor; &FB7F: the controller's data register.
+            if ((port & 0x0100) == 0) Fdc.MotorOn = (value & 1) != 0;
+            else if ((port & 1) != 0) Fdc.WriteData(value);
+        }
     }
 }

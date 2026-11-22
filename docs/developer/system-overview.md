@@ -29,7 +29,7 @@ them starts (see [the roadmap](../roadmap.md)):
   the cpcwiki timing table then**.
 - **CRTC at 1 MHz.** One character (two bytes of screen memory) per
   microsecond.
-- **AY-3-8912 at 1 MHz.**
+- **AY-3-8912 at 1 MHz.** See [ay-3-8912.md](ay-3-8912.md).
 - **Frame.** The firmware's CRTC settings give 64 µs lines and 312 lines,
   so 19,968 µs per frame, about 50.08 Hz.
 
@@ -179,6 +179,8 @@ with keyboard keys, so a second joystick also "presses" those keys. Joystick
 - 6128: µPD765A floppy disk controller, one built-in 3" drive (drive A).
   An optional second drive is drive B.
 - 464: the same controller in the DDI-1 interface, with AMSDOS in its ROM.
+- The controller is written up in [fdc-765.md](fdc-765.md), and the image
+  format in [dsk-format.md](dsk-format.md).
 - The motor control (&FA7E bit 0) drives all drives together.
 - Disk formats seen in the samples: data format (sector IDs &C1 to &C9, 9 ×
   512-byte sectors, 40 tracks, no reserved tracks) and system or vendor

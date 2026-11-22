@@ -31,7 +31,7 @@ internal static unsafe class SdlTestMode
         SDL_StartTextInput(video.Window);
 
         var frame = new FrameBuffer(FrameWidth, FrameHeight);
-        var samples = new float[SamplesPerFrame * 4];
+        var samples = new float[SamplesPerFrame * 4 * SdlAudio.Channels];
         double tonePhase = 0;
         bool toneOn = false, quit = false;
         long frameNumber = 0, lateFrames = 0;
@@ -84,13 +84,13 @@ internal static unsafe class SdlTestMode
             video.Present(frame);
 
             // Keep about three frames of sound queued.
-            int wanted = Math.Clamp(SamplesPerFrame * 3 - audio.QueuedSamples, 0, samples.Length);
+            int wanted = Math.Clamp(SamplesPerFrame * 3 - audio.QueuedSamples, 0, samples.Length / SdlAudio.Channels);
             for (int i = 0; i < wanted; i++)
             {
-                samples[i] = toneOn ? (tonePhase < 0.5 ? ToneVolume : -ToneVolume) : 0f;
+                samples[i * 2] = samples[i * 2 + 1] = toneOn ? (tonePhase < 0.5 ? ToneVolume : -ToneVolume) : 0f;
                 tonePhase = (tonePhase + ToneHz / SdlAudio.SampleRate) % 1.0;
             }
-            audio.Queue(samples.AsSpan(0, wanted));
+            audio.Queue(samples.AsSpan(0, wanted * SdlAudio.Channels));
 
             if (frameNumber % 10 == 0) video.SetTitle(Status(pads, toneOn, typed));
 

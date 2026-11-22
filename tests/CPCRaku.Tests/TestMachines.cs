@@ -1,4 +1,5 @@
 using CPCRaku.Core;
+using CPCRaku.Core.Media;
 using CPCRaku.Core.Memory;
 
 namespace CPCRaku.Tests;
@@ -19,10 +20,15 @@ internal static class TestMachines
         return machine;
     }
 
-    /// <summary>Boots, types the text, and runs until it's typed and the given frames more have passed.</summary>
-    public static CpcMachine BootAndType(CpcModel model, string text, int settleFrames = 50)
+    /// <summary>
+    /// Boots (with a disk in drive A, if given), types the text, and runs until
+    /// it's typed and the given frames more have passed.
+    /// </summary>
+    public static CpcMachine BootAndType(CpcModel model, string text, int settleFrames = 50, DskImage? disk = null)
     {
-        var machine = Create(model).RunTo(BootFrames);
+        var machine = Create(model);
+        if (disk is not null) machine.InsertDisk(0, disk);
+        machine.RunTo(BootFrames);
         Assert.Equal("", machine.Typing.Enqueue(text));
         while (machine.Typing.IsTyping) machine.RunFrame();
         return machine.RunTo(machine.Frame + settleFrames);

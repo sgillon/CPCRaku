@@ -19,14 +19,16 @@ launch games from, especially from a front end such as LaunchBox:
 
 ## Status
 
-**Early development: CPCRaku boots to BASIC, but can't load software yet.**
-v0.1 is done: the CPC 6128 and 464 boot to the `Ready` prompt, and BASIC can
-be typed and run. The plan is in [docs/roadmap.md](docs/roadmap.md), and the
+**Early development: CPCRaku reads disks, but doesn't start software by
+itself yet.** v0.1 is done: the CPC 6128 and 464 boot to the `Ready` prompt,
+and BASIC can be typed and run. v0.2 adds the disk drive and sound: give it
+a `.dsk` and type `CAT` and `RUN"NAME` to load from it. The plan is in [docs/roadmap.md](docs/roadmap.md), and the
 reasoning behind it in
 [docs/feasibility-and-architecture.md](docs/feasibility-and-architecture.md).
 
 ```
 CPCRaku                    the CPC 6128 at the BASIC prompt
+CPCRaku game.dsk           the same, with game.dsk in drive A
 CPCRaku --model=464        the CPC 464
 CPCRaku --sdl-test         check the window, sound, keyboard and gamepads
 CPCRaku --about            ROM copyright notice and ROM check

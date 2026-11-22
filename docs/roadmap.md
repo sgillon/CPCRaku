@@ -135,6 +135,28 @@ colours.
 sound. Mission Genocide and Switchblade, loaded by hand, also become the
 first video checks against WinAPE.
 
+**Progress (2026-11-22):**
+- Done: DSK and extended DSK, keeping odd IDs and sizes, recorded errors,
+  weak sectors and unformatted tracks. See
+  [dsk-format.md](developer/dsk-format.md).
+- Done: the µPD765A with two drives: every command, with the result codes
+  for missing sectors, wrong cylinders, deleted data, CRC errors and the
+  CPC's "end of cylinder". See [fdc-765.md](developer/fdc-765.md).
+- Done: the AY-3-8912 at 1 MHz (tone, noise, envelope), in stereo as the
+  CPC's socket wires it, at 48 kHz. The window paces itself by the sound
+  card. See [ay-3-8912.md](developer/ay-3-8912.md).
+- Done: `CPCRaku image.dsk` boots with the disk in drive A.
+  `--headless --wav=FILE` records the sound.
+- Done: `CAT` and `RUN"GHOST` (typed by `--type`) load Ghostbusters, and it
+  plays its music. A local test checks this.
+- Done: 113 tests, including the controller's result codes, every envelope
+  shape, and `CAT` and `RUN` from a disk built in memory.
+- Waiting: Ghostbusters typed by hand in the window, listened to.
+- Waiting: Mission Genocide and Switchblade against WinAPE (they need
+  `.zip`, or unzipping by hand until v0.3).
+- Simplified for later: disk timing (bytes are ready at once, seeks are
+  instant) and a mono mix option.
+
 ## v0.3: the proof of concept
 
 - Autostart: the rules from the feasibility document, the typed command
