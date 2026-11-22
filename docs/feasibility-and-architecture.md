@@ -1,7 +1,9 @@
 # CPCRaku: feasibility and initial architecture
 
 Drafted 2026-11-22, from the project brief in `claude.md` and the answers
-to the first round of questions. This document covers whether the project
+to the first round of questions. Revised the same day with the answers to
+the document's open questions and an analysis of 28 sample disk and tape
+images. This document covers whether the project
 is feasible, how the emulator would be structured, and the route to a
 proof of concept. Like APVSRaku's roadmap, it is the shape, not the
 contract. Details marked **⚠ verify** are from memory or documentation and
@@ -42,14 +44,16 @@ a small database of per-game shims.
 
 | Decision | Choice |
 |---|---|
-| Machines | CPC 6128 by default. CPC 464 as an option, with the DDI-1 disk interface added automatically when a disk is loaded. The 664, the Plus range and the GX4000 are out of scope for now. |
+| Machines | CPC 6128 by default, for tapes as well as disks, so 128K software runs. CPC 464 as an option (`--model=464`), with the DDI-1 disk interface added automatically when a disk is loaded. The 664, the Plus range and the GX4000 are out of scope for now. |
 | Tech stack | C# on .NET 10. One SDL3 window through the `ppy.SDL3-CS` binding, `settings.ini`, command-line flags and hotkeys. No menus. Same structure as APVSRaku. |
-| CPU | Z80Core (`sgillon/Z80Core`), included as a git submodule, as MZRaku does. |
+| CPU | Z80Core (`sgillon/Z80Core`), included as a git submodule, as MZRaku does. Changes to it are acceptable if needed. They are made in the Z80Core repository, and MZRaku's regression suite is run against them. |
+| Behaviour reference | WinAPE, used to compare behaviour only. No code is ported from any emulator. |
+| Licence | MIT. |
 | Platforms | Windows and Linux. macOS will probably work as a side effect of SDL3 and .NET, but isn't a target. |
 | Media formats | `.dsk` (standard and extended), `.cdt`, `.zip` holding any of these, and `.m3u` playlists. |
-| Multiple disks or tapes | An `.m3u` playlist, given on the command line in place of an image. |
+| Multiple disks or tapes | An `.m3u` playlist, given on the command line in place of an image. Playlists can also carry settings (see [Command line and playlists](#command-line-and-playlists)). |
 | Protected and custom-loader software | In scope (option C): full disk controller and tape signal emulation, with automatic disk and tape changes. Per-game shims are expected eventually but are kept out of the first design. |
-| Starting games | Without user input when there is an obvious program to run, or when one is named on the command line. Otherwise the emulator waits at the BASIC prompt. |
+| Starting games | Without user input when there is an obvious program to run, or when one is named on the command line. Otherwise the emulator types `CAT` and waits at the BASIC prompt. |
 | Saving | Everything a game writes goes to a `saves\` folder. Original images are never modified. |
 | Keyboard | Mapped by character: a PC `+` types a CPC `+`. |
 | Game controllers | Mapped to the CPC joysticks. |
@@ -81,12 +85,14 @@ documented **⚠ verify against cpcwiki's CPC instruction timing table**.
 Z80Core reports the plain Z80 T-states for each instruction, so CPCRaku
 needs the CPC figures on top. There are two options:
 
-- **Host only (preferred).** Look at the opcode at PC before each step,
-  then use the plain T-states that Z80Core returns to tell a taken branch
-  from an untaken one. This needs no change to Z80Core.
+- **Host only.** Look at the opcode at PC before each step, then use the
+  plain T-states that Z80Core returns to tell a taken branch from an
+  untaken one. This needs no change to Z80Core.
 - **Additive Z80Core hook.** Let a host supply its own timing table.
-  This is cleaner, but it changes a shared library, so it would happen
-  only if the host-only approach turns out to be messy.
+  This is cleaner. Changes to Z80Core are acceptable, so the choice
+  between the two is made in v0.1 on whichever reads better. Any
+  Z80Core change goes in its own commit in the Z80Core repository, with
+  a note so MZRaku's regression suite can be run against it.
 
 **Interrupt acknowledge.** The gate array clears part of its interrupt
 counter when the CPU accepts an interrupt. Z80Core's
@@ -96,21 +102,70 @@ more than zero. No core change is needed.
 
 ## What the sample software shows
 
-From parsing the images in `_example-software`:
+The 28 images in `_example-software` (15 disk titles, 7 tape titles) were
+parsed with a throwaway script: disk formats, directories, AMSDOS headers,
+anomalies on each track, and tape block types and encodings. In the
+tables, "firmware format" means blocks that fit the firmware's layout: a
+sync byte, then 256-byte segments each followed by a 2-byte CRC. The
+firmware can read these at any speed, so the file layer can serve them.
 
-| Image | Contents | Layer that handles it |
+### Disks
+
+| Image | What's on it | Layer, and what it tests |
 |---|---|---|
-| Ghostbusters `.dsk` | Standard data-format disk: `GHOST.BAS`, `.BIN` and `.SCR`. | File layer. |
-| Footballer of the Year `.dsk` | Standard data format: `FOTY.BIN` and `.BI1` to `.BI3`. | File layer, very likely. |
-| Gauntlet `.dsk` | Standard data format: `GAUNTLET.BAS`, `.CSM`, `GAUNT2` to `GAUNT14.BIN` and `GAUNT128.OK`. | File layer, very likely. This is the multiload case. |
-| Gauntlet [cpm version] `.dsk` | System format (sector IDs &41 to &49 on track 0). Tracks 1 to 39 use sector IDs &11 to &18 with one ID repeated on every track, and the directory is empty. | Hardware layer: booted with `|CPM`. The format looks like copy protection. |
-| Football Manager `.cdt` | Firmware-format blocks at standard speed: sync byte &2C (header) or &16 (data), and 258-byte segments. | File layer. These loads can be instant. |
-| Gauntlet tape, side A | A firmware header and data block (the loader), then large blocks with sync bytes &82, &83, ... at a different speed. Their sizes don't fit the firmware's segment layout. | File layer for the loader, then the hardware layer for the custom loader. |
-| Gauntlet tape, side B | 31 headerless blocks with sync bytes &80 and &C0, in the same custom format. | Hardware layer. These are the multiload levels. |
+| Ghostbusters | Data format: `GHOST.BAS`, `.BIN`, `.SCR` | File layer. Autostart: one `.BAS` file. |
+| Footballer of the Year | Data format: `FOTY.BIN`, `.BI1` to `.BI3` | File layer. Autostart: one `.BIN` file (the `.BI1` to `.BI3` files don't count). |
+| Gauntlet | Data format: `GAUNTLET.BAS`, `GAUNT2` to `GAUNT14.BIN`, a headerless `GAUNTLET.CSM` | File layer, with multiload. |
+| Gauntlet [cpm version] | System format with an empty directory. Tracks 1 to 39 use sector IDs &11 to &18 with one ID repeated. | Hardware layer. Autostart: `\|CPM`. |
+| Bruce Lee [t SJG] | Data format: `BRUCE.BAS`, plus the trainer's `INFLIVES.BAS` and `.BAK` | Autostart: two `.BAS` files, so the name match picks `BRUCE.BAS`. |
+| Firelord [cr] | Data format: `FIRELORD.BIN`, `FIRELOR2` to `FIRELOR4.BIN`, two of them with run addresses | Autostart: the name match picks `FIRELORD.BIN`. |
+| Formula One | Data format: `FORMULA1.BAS` and two `.BIN` files | Autostart: one `.BAS` file. |
+| Platoon | Data format: `PLATOON.BAS`, `.1`, `.2`, `.3`, `.LOD`, `.PRG`, `.SCR` | File layer, with non-standard extensions. |
+| Road Runner | Data format: a protected `DISC.BAS`, almost everything else hidden | Autostart: `DISC`. Hidden files must still load. |
+| Shadow Dancer | Data format: `DISC.BIN` (actually a protected BASIC program), plus junk directory entries (a blank name, and garbage in user 2) | Autostart: `DISC`. The directory reader has to ignore junk entries. |
+| Robocop | System format, 45 tracks. The directory holds `M.BAS` and `ROBOCOP.BIN`. Tracks 5 onwards have five 1K sectors (IDs 1 to 5), all with deleted-data marks. | Hardware layer: copy protection and non-standard sector sizes. Autostart: `M.BAS` **⚠ verify against WinAPE**. |
+| Rolling Thunder | Data format, 43 tracks. The directory sectors hold text ("To play this game … RUN"DISK" …") and junk `.ALK` entries, plus one real file, `DISK.BIN`. Track 7 has 18 sectors of 256 bytes with random IDs and mismatched cylinder numbers. Tracks 8 onwards are deleted-data sectors. | Hardware layer: protection. The `.ALK` entries suggest Alkatraz **⚠ verify**. Autostart: `DISK`, which the junk-tolerant directory reader still finds. |
+| Killed Until Dead, disks 1 and 2 | Data format on both. Disk 1: `KILL.BAS`, a BASIC program named `KILL.BIN`, and a headerless `L2.BIN`. Disk 2: 47 small `.BIN` files. **Five file names appear on both disks** (`AP`, `DK`, `FC`, `RO`, `SV`). | File layer across two disks. Duplicate names decide which copy wins (see below). |
+| Pirates, disks 1 and 2 | Data format, 42 tracks. Almost everything is hidden. The only visible file is `PIRATES.BIN` (a BASIC program). **Each disk has its own `ID.BIN`** (1 byte, loaded to &C7D4 on disk 1 and &C7D8 on disk 2), clearly so the game can check which disk is inserted. Disk 1 track 40 has sector IDs &81 to &88 and &79. | The hardest file-layer case: the game asks for disk 2, then checks `ID.BIN`. Also a protection track beyond 40. |
+| Summer Games, disks 1 and 2 | Disk 1: `DISK.BIN` only, with the same track 7 and deleted-data protection as Rolling Thunder. Disk 2: empty directory, tracks 2 onwards have 8 sectors with IDs &B1 to &B8. | Hardware layer across two disks. The sector IDs differ between the disks, so the sector-ID swap rule should handle swaps both ways. |
 
-These seven images become the first test set. They stay out of git (in
-`_example-software`), so tests that need them are skipped when the folder
-is missing.
+### Tapes
+
+| Tape | Blocks | Layer, and what it tests |
+|---|---|---|
+| Football Manager | 15 header and data pairs, all firmware format at standard speed | File layer: instant loading. |
+| Karnov, side A | Firmware header and loader, then large firmware-format blocks at about double speed | File layer. |
+| Karnov, side B | Named firmware files `level1` to `level10`, each a header and three data blocks at double speed | File layer: **named multiload across a side change**. The emulator should switch sides itself. |
+| A.P.B., sides A and B | Firmware loader, then firmware-format blocks with custom sync bytes (&42, and &80/&81 pairs on side B) at double speed | File layer through the CAS READ trap, which has to honour the sync byte the game asks for. Side B is a headerless multiload, served in tape order. |
+| Gauntlet, sides A and B | Firmware loader, then blocks in a custom format (sync &82 onwards on side A, &80/&C0 on side B) | Hardware layer: a custom loader with multiload. |
+| Deflektor, Blood Brothers | Firmware loader, then large blocks in a custom format with sync &19 at a similar speed. Probably the same loader family. | Hardware layer. A candidate for a loader shim later. |
+| Cobra Stallone | Firmware loader, then 96 pure tones and 96 pulse sequences in loop groups, and pure data blocks | Hardware layer: a protected loader **⚠ identify (possibly Speedlock)**. The tape decoder needs block types &12, &13, &14, &21 and &22. |
+
+### What this changes in the design
+
+- **The directory reader must tolerate junk.** Protected disks put text
+  and garbage where the directory is. Entries with invalid characters
+  or impossible block numbers are ignored for autostart and the file
+  store. They are still visible to software that reads the sectors.
+- **Autostart rules** gained `DISK` alongside `DISC`, and matching on the
+  image name came before the single-`.BIN` rule. The rules below pick
+  the right program for all 15 disk titles.
+- **The file store needs a "current disk".** Duplicate names
+  (Killed Until Dead) and disk-identity files (Pirates' `ID.BIN`) mean
+  "any disk that has the file" isn't enough. See the next section.
+- **The disk controller must handle deleted-data marks, sectors of 256
+  bytes and 1K, cylinder numbers that don't match the track, and images
+  of up to 45 tracks.** Every protected sample uses at least one of
+  these.
+- **The CAS READ trap must match the requested sync byte.** A.P.B. shows
+  that firmware-format blocks with custom sync bytes are common, and
+  can still load instantly.
+- **The tape decoder needs the full common block set,** not just turbo
+  blocks.
+
+The images stay out of git (in `_example-software`), so tests that need
+them are skipped when the folder is missing. A manifest in
+`docs/developer/` will list each sample and what it tests.
 
 ## The loading system
 
@@ -132,6 +187,33 @@ from a `.zip`, or from an `.m3u` playlist) into memory:
 The **virtual file store** is the union of all these files, each
 tagged with where it came from (image, side, position on tape). Files
 written by the game sit on top of it (see [Saving](#saving)).
+
+**The current disk.** The store always knows which disk is notionally in
+drive A. This is the same disk the hardware layer has inserted, so the
+two layers never disagree. A file open is resolved like this:
+
+1. Saved files for this game (from `saves\`).
+2. The current disk.
+3. The other disks in playlist order. If the file is found on one of
+   them, **that disk becomes the current disk**, as if the player had
+   swapped. Later opens, and sector reads through the controller, then
+   see the disk the game evidently wanted.
+
+This handles Killed Until Dead's duplicate names: the copy on the disk
+in use wins. It also handles most "insert disk 2" moments without any
+heuristics, because the first file the game asks for after the prompt
+usually exists only on disk 2.
+
+**Disk-identity files** need one more rule. Pirates asks for the other
+disk, then loads `ID.BIN`, which exists on both disks with different
+contents. Under the rules above, the current disk's copy is served, the
+check fails, and the game asks again. So: **if the game opens the same
+name again with nothing else opened in between, and that name exists on
+other disks, the next disk that has it becomes the current disk.** A
+game polling for the right disk therefore steps through the set, and
+stops on the right one within a few retries. This needs checking against
+the real game (**⚠ verify with Pirates in v0.4**). If it isn't enough,
+a playlist directive or per-game shim can name the identity file.
 
 ### Firmware traps
 
@@ -199,8 +281,9 @@ the traps, using the same images:
 
 | Situation | What CPCRaku does |
 |---|---|
-| A file is opened through the firmware | The file store serves it from whichever disk holds it. No swap is needed. |
-| The controller asks for a sector ID that isn't on the inserted disk but is on exactly one other disk in the set, at that track | Swap to that disk and answer the request. This works well where disks have different formats or protection. |
+| A file is opened through the firmware | Served from the current disk if it's there. Otherwise from the first other disk that has it, which becomes the current disk (see [the current disk](#media-and-the-file-store)). |
+| The same file is opened again with nothing else opened in between, and other disks have a file of that name | The next disk with that file becomes the current disk. This is for disk-identity checks such as Pirates' `ID.BIN`. |
+| The controller asks for a sector ID that isn't on the inserted disk but is on exactly one other disk in the set, at that track | Swap to that disk and answer the request. This works well where disks have different formats or protection, as in Summer Games (&C1 to &C9 on disk 1, &B1 to &B8 on disk 2). |
 | A tape side ends while the motor is on | Move to the next side or tape. |
 | The motor starts again after the last side has ended | Rewind to the start of the side the multiload data is on (a heuristic for games like Gauntlet that read levels in order). |
 | Anything ambiguous, such as two data-format disks read by sector | No automatic action. Hotkeys: next disk, previous disk, next tape side, rewind. Per-game shims come later. |
@@ -211,20 +294,38 @@ directive says otherwise.
 
 ### Starting the game
 
-**Choosing what to run (disk):** the first rule that matches wins.
+**Choosing what to run (disk):** only visible, valid directory entries
+count (no hidden files, no junk). The first rule that matches wins.
 
 1. `--run=<file>` on the command line (or a playlist directive),
    `--run=cpm`, or `--run=none` to just boot.
 2. A system-format disk with no runnable files: `|CPM`.
-3. `DISC` (blank extension), `DISC.BAS` or `DISC.BIN`, the CPC
-   convention.
-4. Exactly one `.BAS` file (`GHOST.BAS`, `GAUNTLET.BAS`).
-5. No `.BAS` file and exactly one `.BIN` file with a run address
-   (`FOTY.BIN`).
-6. A file whose name matches the image name (the first 8 characters,
-   ignoring punctuation and words like "disk 1").
+3. `DISC` or `DISK`, with a blank extension, `.BAS` or `.BIN`. `DISC` is
+   the CPC convention, and some publishers used `DISK`.
+4. Exactly one `.BAS` file.
+5. A file whose name matches the image name. The image name is
+   normalised: bracketed and parenthesised parts removed, then
+   everything except letters and digits removed, then upper-cased. A
+   file matches if its name (at least 4 characters) is the start of that
+   normalised name. `BRUCE` matches "Bruce Lee", but `FIRELOR2` doesn't
+   match "Firelord".
+6. Exactly one `.BIN` file.
 7. Exactly one file with a blank extension.
-8. Otherwise boot to the `Ready` prompt and wait.
+8. Otherwise boot to the `Ready` prompt, type `CAT` so the files are
+   listed, and wait.
+
+Against the samples:
+
+| Rule | Picks |
+|---|---|
+| 2 | Gauntlet [cpm version] |
+| 3 | Road Runner `DISC.BAS`, Shadow Dancer `DISC.BIN`, Rolling Thunder `DISK.BIN`, Summer Games `DISK.BIN` |
+| 4 | Ghostbusters, Gauntlet, Formula One, Platoon, Killed Until Dead `KILL.BAS`, Robocop `M.BAS` |
+| 5 | Bruce Lee `BRUCE.BAS`, Firelord `FIRELORD.BIN`, Pirates `PIRATES.BIN` |
+| 6 | Footballer of the Year `FOTY.BIN` |
+
+The run command is `RUN"<name>`. It works for both BASIC programs and
+binary files, so the file's type doesn't matter.
 
 **Tape:** `RUN"` on the 464. On the 6128, `|TAPE` and then `RUN"`.
 
@@ -262,15 +363,24 @@ CPCRaku <image.dsk|image.cdt|archive.zip|list.m3u> [options]
 ```
 
 An `.m3u` file lists images one per line, with paths relative to the
-playlist. Lines starting `#` are comments. A few optional directives
-would avoid needing launcher-specific command lines **(proposal)**:
+playlist. Lines starting `#` are comments, which keeps the files valid
+for any other program that reads `.m3u`. Lines starting `#CPCRAKU:`
+carry settings. They use the same names as the command-line options,
+and the command line wins if both are given:
 
 ```
-#CPCRAKU:run=GAUNTLET.BAS
-#CPCRAKU:model=464
-Gauntlet (1986)(US Gold) - Disk 1.dsk
-Gauntlet (1986)(US Gold) - Disk 2.dsk
+#CPCRAKU:run=PIRATES.BIN
+#CPCRAKU:model=6128
+Pirates (1987)(Microprose Software)(Disk 1 of 2).dsk
+Pirates (1987)(Microprose Software)(Disk 2 of 2).dsk
 ```
+
+This also gives per-game information somewhere to live at launch, with
+no separate database. That will matter when custom-loader and swap
+shims arrive, e.g. `#CPCRAKU:idfile=ID.BIN` or
+`#CPCRAKU:driveb=2`. Directives the emulator doesn't recognise are
+reported in the log and otherwise ignored, so older builds still run
+newer playlists.
 
 A `.zip` with several images inside is treated as a playlist in name
 order, or follows an `.m3u` inside the zip if there is one.
@@ -366,10 +476,10 @@ with integer scaling and aspect correction as in APVSRaku.
   the sound chip's registers.
 - A headless mode (`--frames=N --dump=<png>`), as in APVSRaku, for a
   regression suite of game screenshots.
-- A behaviour reference emulator for comparing traces and screens.
-  WinAPE is suggested for its debugger. Like MAME in APVSRaku, it's used
-  only to check behaviour, and no code is ported (several CPC emulators
-  are GPL).
+- WinAPE as the behaviour reference, for comparing traces, screens and
+  disk controller results through its debugger. Like MAME in APVSRaku,
+  it's used only to check behaviour, and no code is ported from it or
+  any other emulator (several CPC emulators are GPL).
 
 ## Feasibility and risk
 
@@ -382,7 +492,7 @@ with integer scaling and aspect correction as in APVSRaku.
 | Disk controller and DSK | Medium | Standard behaviour is straightforward. Copy protections exercise edge cases. A corpus of protected disks is needed for testing. |
 | Tape playback | Low to medium | The CDT format is TZX-derived and fully specified. Warp keeps custom loaders quick. |
 | Firmware traps and file store | Medium | This is the novel part. The jumpblock interface is documented in the firmware manual (in `_technical-docs`). The return conventions of each entry need care. Trap addresses depend on the ROM. |
-| Automatic disk and tape changes | **High** | This is heuristic by nature. The file layer removes the need for most swaps. The sector-ID rule handles many protected multi-disk games. The rest need hotkeys or per-game shims. |
+| Automatic disk and tape changes | **High** | This is heuristic by nature. The current-disk rule in the file store removes the need for most swaps. The sector-ID rule handles protected sets whose disks differ, such as Summer Games. Disk-identity checks (Pirates) depend on the repeated-open rule, which is unproven. The rest need hotkeys, playlist directives or per-game shims. |
 | Autostart | Low to medium | Rule-based, with a command-line override. |
 | SDL3 on Windows and Linux | Low | Already proven in APVSRaku. |
 
@@ -405,39 +515,40 @@ A first outline, to become `docs/roadmap.md`.
 - **v0.3: the proof of concept.** Autostart and joysticks. Done when
   `CPCRaku "Ghostbusters (1985)(Activision).dsk"` goes straight into the
   game.
-- **v0.4: the file layer.** File store, AMSDOS traps, `.zip`, `.m3u`,
-  and saves. Done when the Gauntlet disk multiload runs with no disk
-  access delays.
-- **v0.5: tape and the 464.** CDT pulse playback, motor control, warp,
-  cassette traps, the shared tape position, and the 464 and 464 + DDI-1
-  models. Done when Football Manager loads instantly and both sides of
-  Gauntlet's tape play through without intervention.
-- **v0.6: protection and swapping.** The automatic swap rules, `|CPM`
-  boot, and a corpus of protected disks. Done when the CP/M Gauntlet
-  boots and a protected multi-disk title changes disks by itself.
+- **v0.4: the file layer.** File store with the current-disk rules,
+  AMSDOS traps, `.zip`, `.m3u` with directives, and saves. Done when
+  the Gauntlet disk multiload runs with no disk access delays, all 15
+  disk titles autostart correctly, and Killed Until Dead and Pirates run
+  across both disks with no swapping.
+- **v0.5: tape and the 464.** CDT pulse playback with the full common
+  block set, motor control, warp, cassette traps (including CAS READ
+  with sync bytes), the shared tape position, and the 464 and 464 +
+  DDI-1 models. Done when Football Manager, Karnov (both sides) and
+  A.P.B. load instantly, and Gauntlet, Deflektor, Blood Brothers and
+  Cobra Stallone load through their custom loaders without
+  intervention.
+- **v0.6: protection and swapping.** The sector-ID swap rule, `|CPM`
+  boot, and the protected-disk edge cases. Done when the CP/M Gauntlet,
+  Robocop and Rolling Thunder boot, and Summer Games changes disks by
+  itself.
 - **v1.0.0:** first public release, launching cleanly from LaunchBox on
   Windows and Linux.
 - **Later:** per-game shims and key profiles, CRTC type selection, demo
   compatibility, snapshots, and the 664 and Plus range.
 
-## Open questions
+## Questions answered
 
-1. **Z80Core.** The plan needs no changes to Z80Core. If a small
-   additive change turns out to be cleaner (a timing-table hook), is it
-   acceptable in the shared `sgillon/Z80Core` repository, keeping MZRaku
-   unaffected?
-2. **Reference emulator.** Is WinAPE acceptable as the behaviour
-   reference, or do you prefer another (Caprice32, ACE-DL, Arnold)?
-3. **Tapes on the 6128.** Some early tape-only games call 464 ROM
-   addresses directly and fail on a 6128. Should tapes still default to
-   the 6128 (with `--model=464` and a future per-game list), or should a
-   tape-only launch default to the 464?
-4. **Nothing to run.** When no program is obvious, should the emulator
-   type `CAT` at the `Ready` prompt so the files are listed, or leave
-   the prompt untouched?
-5. **Playlist directives.** Are the `#CPCRAKU:` lines in `.m3u` files
-   useful, or should options stay on the command line only?
-6. **Licence.** MIT, as for the sibling projects?
+All the questions from the first draft are settled and folded into the
+[decisions](#decisions-so-far):
+
+- Z80Core changes are acceptable if needed.
+- WinAPE is the behaviour reference.
+- Tapes default to the 6128 too.
+- Type `CAT` when there's nothing obvious to run.
+- Playlists carry settings.
+- The licence is MIT.
+
+The one open item is Locomotive Software's position on the ROMs (below).
 
 ## ROM notice
 
@@ -448,6 +559,8 @@ output, per Cliff Lawson's 1999 statement (`amstrad-rom-permissions.txt`):
 > Amstrad have kindly given their permission for the redistribution of
 > their copyrighted material but retain that copyright.
 
-The ROMs are distributed unaltered and free of charge. A Locomotive
-Software credit is added alongside, pending your confirmation of their
-position.
+The ROMs are distributed unaltered and free of charge, with a Locomotive
+Software credit alongside. The working assumption is that Cliff Lawson's
+statement covers the Locomotive parts of the ROMs. That is being
+confirmed. If a separate Locomotive statement turns up, it goes in
+`roms/` with the Amstrad one.
