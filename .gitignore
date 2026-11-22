@@ -1,0 +1,23 @@
+# Project rule: any file or directory whose name starts with "_" stays local
+# (reference docs, example software, scratch material).
+_*
+
+# .NET build output
+bin/
+obj/
+publish/
+artifacts/
+TestResults/
+
+# IDE / OS clutter
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.DotSettings.user
+.DS_Store
+Thumbs.db
+
+# Local Claude Code settings
+.claude/settings.local.json
