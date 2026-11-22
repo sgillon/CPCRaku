@@ -135,7 +135,7 @@ colours.
 sound. Mission Genocide and Switchblade, loaded by hand, also become the
 first video checks against WinAPE.
 
-**Progress (2026-11-22):**
+**Progress (2026-11-22):** done.
 - Done: DSK and extended DSK, keeping odd IDs and sizes, recorded errors,
   weak sectors and unformatted tracks. See
   [dsk-format.md](developer/dsk-format.md).
@@ -153,8 +153,8 @@ first video checks against WinAPE.
   shape, and `CAT` and `RUN` from a disk built in memory.
 - Done: checked by hand in the window: `CAT` and `RUN"GHOST` typed, the
   game plays with its music and sampled speech, at the right speed.
-- Waiting: Mission Genocide and Switchblade against WinAPE (they need
-  `.zip`, or unzipping by hand until v0.3).
+- Done: Mission Genocide and Switchblade, unzipped and loaded by hand,
+  match WinAPE's graphics and sound (checked by eye and ear).
 - Simplified for later: disk timing (bytes are ready at once, seeks are
   instant) and a mono mix option.
 
