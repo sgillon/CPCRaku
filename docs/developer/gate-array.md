@@ -35,8 +35,7 @@ a test checks it against both ROMs.
 | 6 | 10 | 14 | 15 | 22 | 9 | 30 | 12 |
 | 7 | 16 | 15 | 17 | 23 | 11 | 31 | 14 |
 
-The RGB levels are 0, 50% and 100%. They can be tuned if pictures look wrong
-against WinAPE.
+The RGB levels are WinAPE's (see [Colour levels](#colour-levels)).
 
 ## Interrupts
 
@@ -99,11 +98,21 @@ pixel for pixel with ours unless that smoothing is turned off.
 
 ## Colour levels
 
-WinAPE's boot screen shows Blue as `#000063` and Bright Yellow as
-`#F7F700`, where CPCRaku uses `#000080` and `#FFFF00`. The screenshot suite
-has two colour charts (`colours-0-15`, `colours-11-26`: 16 full-width bands
-each, firmware colours top to bottom, black border). The same BASIC in
-WinAPE gives every colour's values to copy:
+The levels are WinAPE's, read from its screenshots of all 27 colours. They
+are regular, with one channel slightly different:
+
+| Level | Red, blue | Green |
+|---|---|---|
+| Off | `00` | `00` |
+| Half | `63` | `61` |
+| Full | `F7` | `F7` |
+
+The screenshot suite draws the same two colour charts
+(`colours-0-15`, `colours-11-26`: 16 full-width bands each, firmware
+colours top to bottom, black border). `WinApeReferenceTests` checks them
+against WinAPE's screenshots (`_reference/screenshots/palette-1.png` and
+`palette-2.png`, local only) pixel for pixel, inside the bands. The BASIC
+that draws them:
 
 ```
 MODE 0:BORDER 0:FOR p=0 TO 15:INK p,p:NEXT:FOR p=0 TO 15:PAPER p:PRINT SPACE$(20);:NEXT

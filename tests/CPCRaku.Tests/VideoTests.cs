@@ -6,13 +6,13 @@ public class VideoTests
 {
     [Theory]
     [InlineData(0, 0xFF000000u)]   // black
-    [InlineData(1, 0xFF000080u)]   // blue
-    [InlineData(3, 0xFF800000u)]   // red
-    [InlineData(9, 0xFF008000u)]   // green
-    [InlineData(13, 0xFF808080u)]  // "white" (the half level of all three)
-    [InlineData(15, 0xFFFF8000u)]  // orange: red full, green half
-    [InlineData(24, 0xFFFFFF00u)]  // bright yellow
-    [InlineData(26, 0xFFFFFFFFu)]  // bright white
+    [InlineData(1, 0xFF000063u)]   // blue
+    [InlineData(3, 0xFF630000u)]   // red
+    [InlineData(9, 0xFF006100u)]   // green
+    [InlineData(13, 0xFF636163u)]  // "white" (the half level of all three)
+    [InlineData(15, 0xFFF76100u)]  // orange: red full, green half
+    [InlineData(24, 0xFFF7F700u)]  // bright yellow
+    [InlineData(26, 0xFFF7F7F7u)]  // bright white
     public void Firmware_colours_follow_the_three_level_rgb_scheme(int colour, uint argb)
     {
         Assert.Equal(argb, CpcPalette.Firmware[colour]);

@@ -87,8 +87,8 @@ The 6128 in a window, at the `Ready` prompt, with typing.
 **Done when** the 6128 boots to `Ready` and typed BASIC programs run,
 matching WinAPE's screen.
 
-**Progress (2026-11-22):** done, apart from comparing the picture with
-WinAPE.
+**Progress (2026-11-22):** done. The picture matches WinAPE's framing and
+colours.
 - Done: both models boot to `Ready`. BASIC typed in the window runs (checked
   by hand), and so does BASIC typed by `--type`.
 - Done: the memory, the CPU timing (T-states rounded up to whole
@@ -99,17 +99,19 @@ WinAPE.
   rows doubled (768 × 540). Its framing matches WinAPE's screenshot of the
   6128 boot screen.
 - Done: `--headless`, `--screenshot`, `--type` and `--type-at`.
-- Done: 67 tests. They include tables checked against the ROMs (keyboard,
-  colours, CRTC), frame timing, 300 interrupts a second, RAM
-  configurations, and eight approved screenshots (both boot screens, modes
-  0, 1 and 2, and two colour charts).
+- Done: 70 tests. They include:
+  - tables checked against the ROMs (keyboard, colours, CRTC)
+  - frame timing, 300 interrupts a second, and the RAM configurations
+  - eight approved screenshots: both boot screens, modes 0, 1 and 2, and two
+    colour charts
+  - comparisons with WinAPE screenshots, kept locally in `_reference`. The
+    boot screen's framing matches, and all 27 colours match exactly.
 - Done: a CI step boots the emulator in its window on SDL's dummy drivers.
 - Done: chip notes [gate-array.md](developer/gate-array.md),
   [crtc-6845.md](developer/crtc-6845.md),
   [ppi-8255.md](developer/ppi-8255.md) and
   [keyboard.md](developer/keyboard.md).
-- Waiting: WinAPE's colour levels. Its blue and yellow are a little darker
-  than CPCRaku's, and two colour-chart screenshots would give all 27 (see
+- Done: WinAPE's colour levels (see
   [gate-array.md](developer/gate-array.md#colour-levels)).
 - Waiting (from Milestone 0): the hands-on Linux check.
 - Simplified for later: exact instruction timings, other CRTC types, and

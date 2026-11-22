@@ -14,6 +14,13 @@ internal static class RepoPaths
     /// </summary>
     public static string ExampleSoftware => Path.Combine(Root, "_example-software");
 
+    /// <summary>A file under _reference (WinAPE screenshots and the like, local only), or null if it isn't here.</summary>
+    public static string? Reference(params string[] parts)
+    {
+        string path = Path.Combine([Root, "_reference", .. parts]);
+        return File.Exists(path) ? path : null;
+    }
+
     private static string FindRoot()
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)

@@ -8,15 +8,16 @@ namespace CPCRaku.Core.Video;
 /// </summary>
 /// <remarks>
 /// The gate array is programmed with its own hardware colour numbers (0 to 31,
-/// five of them repeats): see <see cref="HardwareToFirmware"/>. The half
-/// level is a plain 50% here; a real monitor's levels can be tuned later if
-/// pictures look wrong against WinAPE.
+/// five of them repeats): see <see cref="HardwareToFirmware"/>. The levels
+/// are WinAPE's, read from its screenshots of every colour: off, &amp;63 and
+/// &amp;F7 for red and blue, and off, &amp;61 and &amp;F7 for green.
 /// </remarks>
 public static class CpcPalette
 {
     public const int Count = 27;
 
-    private static readonly byte[] Levels = [0x00, 0x80, 0xFF];
+    private static readonly byte[] RedBlueLevels = [0x00, 0x63, 0xF7];
+    private static readonly byte[] GreenLevels = [0x00, 0x61, 0xF7];
 
     /// <summary>ARGB for each firmware colour number, 0 to 26.</summary>
     public static readonly uint[] Firmware = Build();
@@ -58,7 +59,7 @@ public static class CpcPalette
         for (int i = 0; i < Count; i++)
         {
             var (r, g, b) = Components(i);
-            colours[i] = 0xFF000000u | (uint)Levels[r] << 16 | (uint)Levels[g] << 8 | Levels[b];
+            colours[i] = 0xFF000000u | (uint)RedBlueLevels[r] << 16 | (uint)GreenLevels[g] << 8 | RedBlueLevels[b];
         }
         return colours;
     }
