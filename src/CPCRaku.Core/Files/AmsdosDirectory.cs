@@ -88,6 +88,39 @@ public sealed class AmsdosDirectory
         return new AmsdosDirectory(format, files);
     }
 
+    /// <summary>
+    /// A file's contents, header and all: its records, read through its blocks.
+    /// Null if a sector it needs isn't on the disk (a protected disk's junk
+    /// entry, say).
+    /// </summary>
+    /// <remarks>
+    /// A 1K block is two sectors. Counting sectors from the first track after
+    /// the reserved ones, block <c>b</c> starts at sector <c>2b</c>, 9 to a track.
+    /// </remarks>
+    public byte[]? ReadContents(DskImage disk, AmsdosFile file)
+    {
+        if (Format == DiskFormat.Unknown) return null;
+        int firstSector = Format == DiskFormat.Data ? 0xC1 : 0x41;
+        int firstTrack = Format == DiskFormat.Data ? 0 : 2;
+        int length = file.Records * 128;
+        if (length > file.Blocks.Count * BlockSize) return null;
+
+        var contents = new byte[length];
+        for (int offset = 0; offset < length; offset += 512)
+        {
+            int sector = file.Blocks[offset / BlockSize] * 2 + offset % BlockSize / 512;
+            int track = firstTrack + sector / 9;
+            if (track >= disk.Cylinders) return null;
+            var found = disk.Track(track, 0).Sectors.FirstOrDefault(s => s.R == firstSector + sector % 9);
+            if (found is null) return null;
+            var data = found.Copies[0];
+            int count = Math.Min(512, length - offset);
+            if (data.Length < count) return null;
+            data.AsSpan(0, count).CopyTo(contents.AsSpan(offset));
+        }
+        return contents;
+    }
+
     /// <summary>Data or system format from track 0's sector IDs.</summary>
     public static DiskFormat FormatOf(DskImage disk)
     {

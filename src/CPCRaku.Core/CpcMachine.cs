@@ -1,4 +1,5 @@
 using CPCRaku.Core.Audio;
+using CPCRaku.Core.Files;
 using CPCRaku.Core.Input;
 using CPCRaku.Core.Io;
 using CPCRaku.Core.Media;
@@ -77,6 +78,15 @@ public sealed class CpcMachine : IIoBus
 
     /// <summary>The disk controller: the 6128's built-in one, or null on a 464.</summary>
     public Fdc765? Fdc { get; }
+
+    /// <summary>The traps serving files from a <see cref="FileStore"/>, once <see cref="UseFiles"/> has set them up.</summary>
+    public AmsdosTraps? Files { get; private set; }
+
+    /// <summary>
+    /// Disk controller commands plus file calls answered by the traps: it
+    /// changes whenever software uses the disk, by either route.
+    /// </summary>
+    public long DiskActivity => (Fdc?.CommandsExecuted ?? 0) + (Files?.CallsAnswered ?? 0);
     public Keyboard Keyboard { get; } = new();
     public TypingQueue Typing { get; } = new();
 
@@ -111,6 +121,7 @@ public sealed class CpcMachine : IIoBus
         Ppi.Reset();
         Ay.Reset();
         Fdc?.Reset();
+        Files?.Reset();
         Cpu.Reset();
         _afterEi = false;
         _keyWaitAddress = -1;
@@ -124,6 +135,21 @@ public sealed class CpcMachine : IIoBus
     {
         if (Fdc is null) throw new InvalidOperationException("The CPC 464 has no disk drive.");
         Fdc.Drives[drive].Insert(disk);
+    }
+
+    /// <summary>
+    /// Serves files from the store through the AMSDOS traps, and keeps the
+    /// store's current disk in drive A, so the two never disagree.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The machine has no disk drives.</exception>
+    public AmsdosTraps UseFiles(FileStore store)
+    {
+        if (Fdc is null) throw new InvalidOperationException("The CPC 464 has no disk drive.");
+        Files = new AmsdosTraps(this, store);
+        InsertDisk(0, store.Disks[store.CurrentDisk]);
+        store.CurrentDiskChanged += disk => InsertDisk(0, store.Disks[disk]);
+        Cpu.PreStep = Files.TryHandle;
+        return Files;
     }
 
     /// <summary>
@@ -190,8 +216,12 @@ public sealed class CpcMachine : IIoBus
         return 0xFF;
     }
 
+    /// <summary>If set, sees every OUT (port, value) before the devices do, for debugging.</summary>
+    public Action<ushort, byte>? OutTrace { get; set; }
+
     public void Out(ushort port, byte value)
     {
+        OutTrace?.Invoke(port, value);
         if ((port & 0xC000) == 0x4000) GateArray.Write(value);
         if ((port & 0x4000) == 0)
         {

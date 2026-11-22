@@ -19,22 +19,38 @@ launch games from, especially from a front end such as LaunchBox:
 
 ## Status
 
-**Early development: CPCRaku starts the software on a disk by itself, but
-can't use tapes or several disks yet.** Give it a `.dsk`, or a `.zip`
-holding one, and it picks the program, types the command behind a black
-screen, and shows the game as it starts. Gamepads are the CPC's joysticks. The plan is in [docs/roadmap.md](docs/roadmap.md), and the
+**Early development: CPCRaku starts the software on a disk by itself and
+loads its files instantly from any of its disks, but can't use tapes
+yet.** Give it a `.dsk`, a `.zip` or an `.m3u` playlist, and it picks the
+program, types the command behind a black screen, and shows the game as it
+starts. Files the game saves go in `saves\` next to CPCRaku. Gamepads are
+the CPC's joysticks. The plan is in [docs/roadmap.md](docs/roadmap.md), and the
 reasoning behind it in
 [docs/feasibility-and-architecture.md](docs/feasibility-and-architecture.md).
 
 ```
 CPCRaku                    the CPC 6128 at the BASIC prompt
 CPCRaku game.dsk           start the software on game.dsk (or game.zip)
+CPCRaku side1.dsk side2.dsk   both disks, side 1 in drive A
+CPCRaku game.m3u           the disks the playlist lists
 CPCRaku game.dsk --run=none   just boot, with game.dsk in drive A
 CPCRaku --model=464        the CPC 464
 CPCRaku --sdl-test         check the window, sound, keyboard and gamepads
 CPCRaku --about            ROM copyright notice and ROM check
 CPCRaku --help             every option
 ```
+
+A playlist lists images one per line, relative to itself. Lines starting
+`#CPCRAKU:` give settings, which the command line overrides:
+
+```
+#CPCRAKU:run=PIRATES.BIN
+Pirates (1987)(Microprose Software)(Disk 1 of 2).dsk
+Pirates (1987)(Microprose Software)(Disk 2 of 2).dsk
+```
+
+A `.zip` holding several disks loads them all, in name order, or in the
+order of an `.m3u` inside it.
 
 Keys are mapped by character: whatever a key types on the PC, it types on
 the CPC. The numeric keypad is the CPC's f0 to f9, Alt or End is COPY,

@@ -62,7 +62,9 @@ frames even at the prompt. In practice the trigger is the program's first
 `MODE` (the firmware blanks every pen to clear the screen), `INK` or
 `BORDER`, or a game setting up its own screen.
 
-**Disk idle** counts disk controller commands (`Fdc765.CommandsExecuted`).
+**Disk idle** counts disk controller commands and file calls answered by
+the traps together (`CpcMachine.DiskActivity`; see
+[file-layer.md](file-layer.md)).
 A BASIC loader that reads several files before touching the screen
 (Switchblade, Mission Genocide) keeps the screen hidden until it does. An
 error such as "not found" puts BASIC back at the prompt, which counts as

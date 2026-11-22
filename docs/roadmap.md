@@ -205,6 +205,38 @@ files, the repeated-open rule), the AMSDOS traps, `.m3u` playlists with
 - Elite, Laser Squad and Lords of Midnight save and reload games through
   `saves\`
 
+**Progress (2026-11-22):** built; hands-on checks to do.
+- Done: the file store, holding every readable file from every disk. It
+  covers shared and disk-specific files, the current disk, the extension
+  order, the repeated-open rule and saves first. See
+  [file-layer.md](developer/file-layer.md).
+- Done: traps on the AMSDOS jumpblock entries, found by their `RST 3` into
+  ROM 7, so no ROM byte changes. Files load from any disk with no disk
+  access, and protected BASIC is unscrambled. Drive B, wildcards and `CAT`
+  go to AMSDOS. `--traps=off` turns the traps off.
+- Done: saves go to `saves\<name>\` next to CPCRaku, with headers as AMSDOS
+  writes them, and are read back at the next start. `OPENOUT"d"` with
+  nothing written saves nothing.
+- Done: several images on the command line; `.zip` files with several
+  disks, or their own `.m3u`; `.m3u` playlists with `#CPCRAKU:run=` and
+  `#CPCRAKU:model=`.
+- Done: a Z80Core fault. An interrupt that ended a `HALT` skipped the next
+  byte. That broke The Lords of Midnight's loader ("Syntax error in 10")
+  and Rolling Thunder's title palette. Both now match WinAPE.
+- Done: in headless runs, all 23 titles reach their own screens. Loads are
+  near-instant: Ghostbusters starts at frame 123 rather than 208.
+- Done: 213 tests, including the store's rules, the traps in a running
+  machine (load, `RUN` of ASCII and protected BASIC, save and reload, a
+  missing file), playlists and zips, and the `HALT` fix.
+- To check by hand: the Gauntlet level multiload in play; Pirates moving
+  between its disks; saving and reloading in Elite, Laser Squad and Lords
+  of Midnight.
+- Open: Killed Until Dead stays on "THE STORY SO FAR" with or without the
+  traps. Keys, fire and holds haven't moved it on, so the next step is to
+  see what does in WinAPE.
+- Not done (later, if games need them): swapping disks by sector ID for
+  loaders that bypass AMSDOS, disk hotkeys, and keeping sector writes.
+
 ## v0.5: tape and the 464
 
 CDT pulse playback with the full common block set, motor control, warp,

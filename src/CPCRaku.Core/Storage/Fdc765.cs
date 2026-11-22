@@ -59,6 +59,9 @@ public sealed class Fdc765
     /// <summary>Commands executed since reset: a cheap way to see that the disk is in use.</summary>
     public long CommandsExecuted { get; private set; }
 
+    /// <summary>If set, receives each command and result as hex bytes, for debugging.</summary>
+    public Action<string>? Trace { get; set; }
+
     /// <summary>The motor line, shared by both drives (port &amp;FA7E bit 0).</summary>
     public bool MotorOn
     {
@@ -145,6 +148,7 @@ public sealed class Fdc765
     private void Execute()
     {
         CommandsExecuted++;
+        Trace?.Invoke("command " + Convert.ToHexString(_command, 0, _commandLength));
         byte command = _command[0];
         _drive = _command[1] & 1;
         _head = (_command[1] >> 2) & 1;
@@ -477,6 +481,7 @@ public sealed class Fdc765
 
     private void SetResult(params ReadOnlySpan<byte> bytes)
     {
+        Trace?.Invoke("result  " + Convert.ToHexString(bytes));
         bytes.CopyTo(_result);
         _resultLength = bytes.Length;
         _resultIndex = 0;

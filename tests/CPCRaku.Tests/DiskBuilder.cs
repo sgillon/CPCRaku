@@ -1,4 +1,5 @@
 using System.Text;
+using CPCRaku.Core.Files;
 using CPCRaku.Core.Media;
 
 namespace CPCRaku.Tests;
@@ -90,7 +91,11 @@ internal static class DiskBuilder
     /// An AMSDOS disk in data format, or system format (sector IDs &amp;41 to
     /// &amp;49, the directory on track 2 after the two reserved tracks).
     /// </summary>
-    public static DskImage Amsdos(bool system, params (string Name, byte[] Content)[] files)
+    public static DskImage Amsdos(bool system, params (string Name, byte[] Content)[] files) =>
+        DskImage.Parse(AmsdosBytes(system, files), "test.dsk");
+
+    /// <summary>The DSK file <see cref="Amsdos"/> makes, as bytes.</summary>
+    public static byte[] AmsdosBytes(bool system, params (string Name, byte[] Content)[] files)
     {
         const int Cylinders = 40, SectorsPerTrack = 9, SectorSize = 512, BlockSize = 1024;
         int reserved = system ? 2 * SectorsPerTrack * SectorSize : 0;
@@ -119,12 +124,18 @@ internal static class DiskBuilder
             block += blocks;
         }
 
-        var bytes = Standard(Cylinders, c =>
+        return Standard(Cylinders, c =>
             Enumerable.Range(0, SectorsPerTrack)
                 .Select(i => new TestSector((byte)c, 0, (byte)(firstId + i), 2,
                     disk.AsSpan((c * SectorsPerTrack + i) * SectorSize, SectorSize).ToArray()))
                 .ToList());
-        return DskImage.Parse(bytes, "test.dsk");
+    }
+
+    /// <summary>A file with an AMSDOS header in front, as AMSDOS saves BASIC and binary files.</summary>
+    public static byte[] WithHeader(string name, byte type, int loadAddress, byte[] data, int entryAddress = 0)
+    {
+        var parts = name.ToUpperInvariant().Split('.');
+        return [.. AmsdosHeader.Create(0, parts[0], parts.Length > 1 ? parts[1] : "", type, loadAddress, data.Length, entryAddress), .. data];
     }
 
     /// <summary>Overwrites directory entry <paramref name="index"/> (32 bytes) of a disk made by <see cref="Amsdos"/>.</summary>

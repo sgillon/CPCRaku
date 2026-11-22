@@ -96,6 +96,12 @@ public sealed class CpcMemory : IMemory
 
     public void Write(ushort address, byte value) => _write[address >> 14][address & 0x3FFF] = value;
 
+    /// <summary>
+    /// The RAM the CPU sees at an address with the ROMs switched off: what a
+    /// write would change. AMSDOS saves from RAM like this even under a ROM.
+    /// </summary>
+    public byte ReadRam(ushort address) => _write[address >> 14][address & 0x3FFF];
+
     /// <summary>A byte of the base 64K, as the video hardware sees it.</summary>
     public byte VideoRead(int address) => _ram[(address >> 14) & 3][address & 0x3FFF];
 

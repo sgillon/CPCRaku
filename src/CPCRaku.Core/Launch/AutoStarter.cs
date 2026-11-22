@@ -75,13 +75,13 @@ public sealed class AutoStarter(string command)
             case Phase.WaitingForPrompt when machine.Frame - _phaseStart > PromptTimeoutFrames:
                 Enter(Phase.Running, machine);
                 break;
-            case Phase.Starting when machine.Fdc?.CommandsExecuted is { } commands && commands != _diskCommands:
-                _diskCommands = commands;
+            case Phase.Starting when machine.DiskActivity != _diskCommands:
+                _diskCommands = machine.DiskActivity;
                 _diskActiveAt = machine.Frame;
                 break;
             case Phase.Typing when !machine.Typing.IsTyping:
                 _crtcAndMode = CrtcAndMode(machine);
-                _diskCommands = machine.Fdc?.CommandsExecuted ?? 0;
+                _diskCommands = machine.DiskActivity;
                 _diskActiveAt = machine.Frame;
                 machine.HasWaitedForKey = false;
                 Enter(Phase.Starting, machine);

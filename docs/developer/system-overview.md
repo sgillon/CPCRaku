@@ -14,7 +14,7 @@ them starts (see [the roadmap](../roadmap.md)):
 | `gate-array.md`, `crtc-6845.md`, `ppi-8255.md`, `keyboard.md` | v0.1 |
 | `fdc-765.md`, `dsk-format.md`, `ay-3-8912.md` | v0.2 |
 | `autostart.md`, `amsdos-directory.md` | v0.3 |
-| `firmware-jumpblock.md`, `amsdos.md` | v0.4 |
+| `file-layer.md` | v0.4 |
 | `cdt-format.md`, `tape-signal.md` | v0.5 |
 
 ## Clocks and timing
@@ -174,6 +174,10 @@ with keyboard keys, so a second joystick also "presses" those keys. Joystick
   So the machine requests one only when the CPU will take it, and takes it
   at once with the public `HandleInterruptIfPending()`. The instruction
   after `EI` isn't interrupted.
+- An interrupt that ends a `HALT` returns to the instruction after it.
+  Z80Core used to skip one more byte, which broke The Lords of Midnight's
+  loader and upset Rolling Thunder's palette. It's fixed in the submodule,
+  and `CpuTests` checks it.
 
 ## Disk
 
@@ -188,6 +192,8 @@ with keyboard keys, so a second joystick also "presses" those keys. Joystick
   format (IDs &41 to &49, 2 reserved tracks holding the CP/M boot). Plus
   everything copy protection does on top. See
   [feasibility-and-architecture.md](../feasibility-and-architecture.md#what-the-sample-software-shows).
+- Normally the firmware's file calls never reach the controller: the file
+  layer answers them from memory. See [file-layer.md](file-layer.md).
 
 ## Tape
 
