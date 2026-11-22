@@ -55,9 +55,12 @@ milestone builds and tests on both platforms from day one.
 
 **Done when** CI passes on both platforms and the SDL trial runs on each.
 
-**Progress (2026-11-22):** done on Windows: the build, 20 tests,
-`--about`, and `--sdl-test` with both a real window and the dummy drivers.
-Waiting on the first CI run for Linux.
+**Progress (2026-11-22):** done, apart from a hands-on Linux check.
+- Done: CI passes on Windows x64 and Linux x64. That covers the build, 20
+  tests, the ROM check, the SDL smoke test and a self-contained publish.
+- Done: `--sdl-test` checked with a real window on Windows.
+- Waiting: `--sdl-test` with a real window, sound and gamepad on Linux
+  (desktop or WSLg).
 
 ## v0.1: boot to BASIC
 
