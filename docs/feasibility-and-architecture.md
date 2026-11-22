@@ -102,7 +102,7 @@ more than zero. No core change is needed.
 
 ## What the sample software shows
 
-The 28 images in `_example-software` (15 disk titles, 7 tape titles) were
+The 42 images in `_example-software` (23 disk titles, 11 tape titles) were
 parsed with a throwaway script: disk formats, directories, AMSDOS headers,
 anomalies on each track, and tape block types and encodings. In the
 tables, "firmware format" means blocks that fit the firmware's layout: a
@@ -128,6 +128,13 @@ firmware can read these at any speed, so the file layer can serve them.
 | Killed Until Dead, disks 1 and 2 | Data format on both. Disk 1: `KILL.BAS`, a BASIC program named `KILL.BIN`, and a headerless `L2.BIN`. Disk 2: 47 small `.BIN` files. **Five file names appear on both disks** (`AP`, `DK`, `FC`, `RO`, `SV`). | File layer across two disks. Duplicate names decide which copy wins (see below). |
 | Pirates, disks 1 and 2 | Data format, 42 tracks. Almost everything is hidden. The only visible file is `PIRATES.BIN` (a BASIC program). **Each disk has its own `ID.BIN`** (1 byte, loaded to &C7D4 on disk 1 and &C7D8 on disk 2), clearly so the game can check which disk is inserted. Disk 1 track 40 has sector IDs &81 to &88 and &79. | The hardest file-layer case: the game asks for disk 2, then checks `ID.BIN`. Also a protection track beyond 40. |
 | Summer Games, disks 1 and 2 | Disk 1: `DISK.BIN` only, with the same track 7 and deleted-data protection as Rolling Thunder. Disk 2: empty directory, tracks 2 onwards have 8 sectors with IDs &B1 to &B8. | Hardware layer across two disks. The sector IDs differ between the disks, so the sector-ID swap rule should handle swaps both ways. |
+| Elite | Data format: `ELITE.BAS`, `CHEAT.BAS` and seven `.BIN` files | Autostart: the cheat program is ignored, leaving one `.BAS` file. Saves commanders to disk. |
+| Laser Squad | Data format, 42 tracks: `LS.BIN` only | Autostart: one `.BIN` file. Saves games to disk. |
+| The Lords of Midnight | System format: a visible `DISC.BAS`, plus hidden `LORDS.BAS`, `BOOT.BIN` and `PROTINFO.BIN` | Autostart: `DISC`. A system-format disk can still start from AMSDOS. Saves games to disk. |
+| Mission Genocide | Data format: `GENOCIDE.BAS`, a cheat file `GENOCIDE.POK`, two `.BIN` files, and a headerless `FILEINFO.TXT` (an archiver's note) | Autostart: one `.BAS` file. Hardware scrolling and split screen. |
+| Switchblade | Data format: `SB.BAS`, `POKES.BAS`, `LOADER.BIN`, `CODE1` to `CODE4.BIN` | Autostart: only works once cheat files are ignored, leaving `SB.BAS`. Hardware scrolling. |
+| Super Cauldron, Prehistorik 2 | Data format with **10 sectors per track (&C1 to &CA) on all 42 tracks**. A small `DISC` loader that AMSDOS can read (AMSDOS only sees &C1 to &C9), plus junk directory entries | Autostart: `DISC`. The loader then reads the 10-sector tracks itself. Both games use full-screen (overscan) display, which is at the edge of the video scope. |
+| The Hitchhiker's Guide to the Galaxy [cpm version] | System format. CP/M files only (`HITCHHIK.COM`, `.DAT` and others, no AMSDOS headers). The system tracks hold CP/M 2.2 with "Loading the game …" built in. | Autostart: `\|CPM`, and the boot does the rest. |
 
 ### Tapes
 
@@ -139,7 +146,10 @@ firmware can read these at any speed, so the file layer can serve them.
 | A.P.B., sides A and B | Firmware loader, then firmware-format blocks with custom sync bytes (&42, and &80/&81 pairs on side B) at double speed | File layer through the CAS READ trap, which has to honour the sync byte the game asks for. Side B is a headerless multiload, served in tape order. |
 | Gauntlet, sides A and B | Firmware loader, then blocks in a custom format (sync &82 onwards on side A, &80/&C0 on side B) | Hardware layer: a custom loader with multiload. |
 | Deflektor, Blood Brothers | Firmware loader, then large blocks in a custom format with sync &19 at a similar speed. Probably the same loader family. | Hardware layer. A candidate for a loader shim later. |
-| Cobra Stallone | Firmware loader, then 96 pure tones and 96 pulse sequences in loop groups, and pure data blocks | Hardware layer: a protected loader **⚠ identify (possibly Speedlock)**. The tape decoder needs block types &12, &13, &14, &21 and &22. |
+| Cobra Stallone, Batman, Head Over Heels | All three Ocean tapes have the same structure. A firmware-style loader (header blocks one byte longer or shorter than standard), then 96 or 128 pure tones and pulse sequences in loop groups, then pure data blocks. | Hardware layer: one protected loader family, almost certainly Speedlock **⚠ verify**. The tape decoder needs block types &12, &13, &14, &21 and &22. Three samples of one family make it the obvious first candidate for a loader shim. |
+| Booty | Firmware loader (`BOOTY`, `BOOTY1`), then 88 small blocks in a custom format with sync &B2, and a direct-recording block | Hardware layer: a custom loader with many small blocks. |
+| Elite | Firmware loader (`ELITE`, `ELITE1`), then 71 direct-recording (sampled) blocks | Hardware layer. The tape decoder needs block type &15 (direct recording). The loader is possibly Bleepload **⚠ verify**. |
+| Laser Squad, sides A and B | Firmware loader, then custom-format blocks. Each scenario is a block with its own sync byte (&64 and &65 on side A, &66, &68 and &69 on side B). | Hardware layer: **a multiload that picks blocks by sync byte**. The loader skips forward to the scenario it wants, so the tape may need rewinding or a side change. This is the test for the tape-end rules. |
 
 ### What this changes in the design
 
@@ -147,21 +157,33 @@ firmware can read these at any speed, so the file layer can serve them.
   and garbage where the directory is. Entries with invalid characters
   or impossible block numbers are ignored for autostart and the file
   store. They are still visible to software that reads the sectors.
-- **Autostart rules** gained `DISK` alongside `DISC`, and matching on the
-  image name came before the single-`.BIN` rule. The rules below pick
-  the right program for all 15 disk titles.
-- **The file store needs a "current disk".** Duplicate names
-  (Killed Until Dead) and disk-identity files (Pirates' `ID.BIN`) mean
-  "any disk that has the file" isn't enough. See the next section.
+- **Autostart rules** gained `DISK` alongside `DISC`, and ignore cheat
+  and trainer files. Matching on the image name now comes before the
+  single-`.BIN` rule, and system-format disks with only CP/M files boot
+  with `|CPM`. The rules below pick the right program for all 23 disk
+  titles.
+- **"Disk 1" and "disk 2" are usually the two sides of one 3" disk.**
+  Throughout this document, "disk" means one image, which is usually
+  one side, and "swapping disks" usually means turning the disk over.
+- **The file store needs a "current disk", and has to tell shared files
+  from disk-specific ones.** Files that appear on both sides are
+  normally identical copies, put there to save turning the disk over.
+  Killed Until Dead has five, and Pirates has six plus `ID.BIN`. The
+  exception is a disk-identity file: Pirates' `ID.BIN` holds `01` on
+  side 1 and `02` on side 2. See the next section.
 - **The disk controller must handle deleted-data marks, sectors of 256
-  bytes and 1K, cylinder numbers that don't match the track, and images
-  of up to 45 tracks.** Every protected sample uses at least one of
-  these.
+  bytes and 1K, 10-sector tracks, cylinder numbers that don't match the
+  track, and images of up to 45 tracks.** Every protected sample uses at
+  least one of these.
 - **The CAS READ trap must match the requested sync byte.** A.P.B. shows
   that firmware-format blocks with custom sync bytes are common, and
   can still load instantly.
-- **The tape decoder needs the full common block set,** not just turbo
-  blocks.
+- **The tape decoder needs the full common block set,** including pure
+  tones, pulse sequences, pure data, loop groups and direct recording.
+- **Firmware blocks are recognised by decoding, not by length.** The
+  Speedlock loaders' first blocks are one byte off the standard length
+  but may still be firmware-loadable. A block counts as firmware format
+  if its segments decode with good CRCs.
 
 The images stay out of git (in `_example-software`), so tests that need
 them are skipped when the folder is missing. A manifest in
@@ -199,21 +221,41 @@ two layers never disagree. A file open is resolved like this:
    swapped. Later opens, and sector reads through the controller, then
    see the disk the game evidently wanted.
 
-This handles Killed Until Dead's duplicate names: the copy on the disk
-in use wins. It also handles most "insert disk 2" moments without any
-heuristics, because the first file the game asks for after the prompt
-usually exists only on disk 2.
+This handles most "insert disk 2" moments without any heuristics,
+because the first file the game asks for after the prompt usually exists
+only on disk 2.
 
-**Disk-identity files** need one more rule. Pirates asks for the other
-disk, then loads `ID.BIN`, which exists on both disks with different
-contents. Under the rules above, the current disk's copy is served, the
-check fails, and the game asks again. So: **if the game opens the same
-name again with nothing else opened in between, and that name exists on
-other disks, the next disk that has it becomes the current disk.** A
-game polling for the right disk therefore steps through the set, and
-stops on the right one within a few retries. This needs checking against
-the real game (**⚠ verify with Pirates in v0.4**). If it isn't enough,
-a playlist directive or per-game shim can name the identity file.
+**Shared and disk-specific files.** When the media set is loaded, every
+file name that appears on more than one disk is compared byte for byte,
+including its AMSDOS header:
+
+- **Identical copies are shared files.** Publishers put them on both
+  sides to save turning the disk over. They count as one file that every
+  disk has, so opening one never changes the current disk. Killed Until
+  Dead's five duplicates are all identical, as are six of Pirates'
+  seven.
+- **Copies that differ are disk-specific files,** with one copy per
+  disk. The usual reason is a disk-identity check: Pirates' `ID.BIN` is
+  a 1-byte file holding `01` on side 1 and `02` on side 2 (the load
+  addresses differ too). Opening one serves the current disk's copy, and
+  the repeated-open rule below applies to them.
+
+**The repeated-open rule.** Pirates asks for the other side, then loads
+`ID.BIN`. Under the rules above, the current disk's copy is served, the
+check fails, and the game asks again. So: **if the game opens a
+disk-specific file again with nothing else opened in between, the next
+disk that has it becomes the current disk.** A game polling for the
+right disk steps through the set and stops on the right one, within one
+retry for a two-sided game. Limiting the rule to disk-specific files
+means a game that rereads a shared or single-disk file never causes a
+swap. This needs checking against the real game (**⚠ verify with
+Pirates in v0.4**). If it isn't enough, a playlist directive can say
+outright which file identifies the disk.
+
+A small disk-specific file whose contents differ only in a byte or two
+is very likely an identity file. That gives a later option: read which
+disk the game wants straight from the request, without stepping through
+the set. It isn't needed while the simple rule works.
 
 ### Firmware traps
 
@@ -282,11 +324,12 @@ the traps, using the same images:
 | Situation | What CPCRaku does |
 |---|---|
 | A file is opened through the firmware | Served from the current disk if it's there. Otherwise from the first other disk that has it, which becomes the current disk (see [the current disk](#media-and-the-file-store)). |
-| The same file is opened again with nothing else opened in between, and other disks have a file of that name | The next disk with that file becomes the current disk. This is for disk-identity checks such as Pirates' `ID.BIN`. |
+| A disk-specific file (different contents on different disks) is opened again with nothing else opened in between | The next disk with that file becomes the current disk. This is for disk-identity checks such as Pirates' `ID.BIN`. Shared (identical) files never trigger it. |
 | The controller asks for a sector ID that isn't on the inserted disk but is on exactly one other disk in the set, at that track | Swap to that disk and answer the request. This works well where disks have different formats or protection, as in Summer Games (&C1 to &C9 on disk 1, &B1 to &B8 on disk 2). |
 | A tape side ends while the motor is on | Move to the next side or tape. |
 | The motor starts again after the last side has ended | Rewind to the start of the side the multiload data is on (a heuristic for games like Gauntlet that read levels in order). |
-| Anything ambiguous, such as two data-format disks read by sector | No automatic action. Hotkeys: next disk, previous disk, next tape side, rewind. Per-game shims come later. |
+| The tape loader skips forward past the end of a side, looking for a block by sync byte (Laser Squad's scenarios) | Move to the next side or tape. If the block was behind the tape position, the rewind rule above brings it round again. |
+| Anything ambiguous, such as two data-format disks read by sector | No automatic action. Hotkeys: next disk (which for a two-sided game means turning it over), previous disk, next tape side, rewind. Per-game shims come later. |
 
 The playlist order sets the starting state: the first disk in drive A and
 the first tape in the deck. Drive B is empty unless a setting or playlist
@@ -295,11 +338,15 @@ directive says otherwise.
 ### Starting the game
 
 **Choosing what to run (disk):** only visible, valid directory entries
-count (no hidden files, no junk). The first rule that matches wins.
+count (no hidden files, no junk). Cheat and trainer files are also left
+out: names starting `POKE`, `CHEAT`, `TRAIN` or `HACK`, and the `.POK`
+and `.BAK` extensions. The first rule that matches wins.
 
 1. `--run=<file>` on the command line (or a playlist directive),
    `--run=cpm`, or `--run=none` to just boot.
-2. A system-format disk with no runnable files: `|CPM`.
+2. A system-format disk with no files AMSDOS can run (none, or only
+   CP/M files such as `.COM`): `|CPM`. CP/M game disks carry their own
+   boot that starts the game.
 3. `DISC` or `DISK`, with a blank extension, `.BAS` or `.BIN`. `DISC` is
    the CPC convention, and some publishers used `DISK`.
 4. Exactly one `.BAS` file.
@@ -318,11 +365,11 @@ Against the samples:
 
 | Rule | Picks |
 |---|---|
-| 2 | Gauntlet [cpm version] |
-| 3 | Road Runner `DISC.BAS`, Shadow Dancer `DISC.BIN`, Rolling Thunder `DISK.BIN`, Summer Games `DISK.BIN` |
-| 4 | Ghostbusters, Gauntlet, Formula One, Platoon, Killed Until Dead `KILL.BAS`, Robocop `M.BAS` |
+| 2 | Gauntlet [cpm version], Hitchhiker's Guide [cpm version] |
+| 3 | Road Runner `DISC.BAS`, Shadow Dancer `DISC.BIN`, Rolling Thunder `DISK.BIN`, Summer Games `DISK.BIN`, Lords of Midnight `DISC.BAS`, Super Cauldron `DISC.BAS`, Prehistorik 2 `DISC` |
+| 4 | Ghostbusters, Gauntlet, Formula One, Platoon, Killed Until Dead `KILL.BAS`, Robocop `M.BAS`, Elite `ELITE.BAS`, Mission Genocide `GENOCIDE.BAS`, Switchblade `SB.BAS` |
 | 5 | Bruce Lee `BRUCE.BAS`, Firelord `FIRELORD.BIN`, Pirates `PIRATES.BIN` |
-| 6 | Footballer of the Year `FOTY.BIN` |
+| 6 | Footballer of the Year `FOTY.BIN`, Laser Squad `LS.BIN` |
 
 The run command is `RUN"<name>`. It works for both BASIC programs and
 binary files, so the file's type doesn't matter.
@@ -517,20 +564,23 @@ A first outline, to become `docs/roadmap.md`.
   game.
 - **v0.4: the file layer.** File store with the current-disk rules,
   AMSDOS traps, `.zip`, `.m3u` with directives, and saves. Done when
-  the Gauntlet disk multiload runs with no disk access delays, all 15
-  disk titles autostart correctly, and Killed Until Dead and Pirates run
-  across both disks with no swapping.
+  the Gauntlet disk multiload runs with no disk access delays, all 23
+  disk titles autostart correctly, Killed Until Dead and Pirates run
+  across both sides with no swapping, and Elite, Laser Squad and Lords
+  of Midnight save and reload games through `saves\`.
 - **v0.5: tape and the 464.** CDT pulse playback with the full common
   block set, motor control, warp, cassette traps (including CAS READ
   with sync bytes), the shared tape position, and the 464 and 464 +
   DDI-1 models. Done when Football Manager, Karnov (both sides) and
-  A.P.B. load instantly, and Gauntlet, Deflektor, Blood Brothers and
-  Cobra Stallone load through their custom loaders without
-  intervention.
+  A.P.B. load instantly, and the custom-loader tapes load without
+  intervention: Gauntlet, Deflektor, Blood Brothers, the three Ocean
+  Speedlock tapes, Booty, Elite, and both sides of Laser Squad.
 - **v0.6: protection and swapping.** The sector-ID swap rule, `|CPM`
-  boot, and the protected-disk edge cases. Done when the CP/M Gauntlet,
-  Robocop and Rolling Thunder boot, and Summer Games changes disks by
-  itself.
+  boot, and the protected-disk edge cases. Done when the two CP/M
+  titles, Robocop, Rolling Thunder, Super Cauldron and Prehistorik 2
+  boot, and Summer Games changes disks by itself. Mission Genocide,
+  Switchblade, Super Cauldron and Prehistorik 2 also serve as the video
+  checks against WinAPE from v0.2 onwards.
 - **v1.0.0:** first public release, launching cleanly from LaunchBox on
   Windows and Linux.
 - **Later:** per-game shims and key profiles, CRTC type selection, demo
