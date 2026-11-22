@@ -168,7 +168,7 @@ first video checks against WinAPE.
 **Done when** `CPCRaku "Ghostbusters (1985)(Activision).dsk"` goes
 straight into the game.
 
-**Progress (2026-11-22):** done, apart from a hands-on gamepad check.
+**Progress (2026-11-22):** done. Joystick 1 waits for a second pad.
 - Done: the AMSDOS directory, skipping junk entries. See
   [amsdos-directory.md](developer/amsdos-directory.md).
 - Done: the autostart rules, which pick the expected program on all 23
@@ -187,8 +187,9 @@ straight into the game.
   autostart in a running machine, and (locally) all 23 titles' choices.
 - Done: checked by hand in the window: games go straight into the game,
   with no typing seen.
-- Waiting: gamepads checked by hand in a game (and joystick 1's bit order,
-  with two pads).
+- Done: joystick 0 checked by hand with a USB Competition Pro replica.
+- Waiting: joystick 1's bit order, which needs two pads and a two-player
+  game. It's still marked ⚠ in keyboard.md.
 
 ## v0.4: the file layer
 
