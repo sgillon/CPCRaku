@@ -1,0 +1,6 @@
+# ROM and media images are binary: never convert line endings.
+*.ROM binary
+*.rom binary
+*.dsk binary
+*.cdt binary
+*.zip binary

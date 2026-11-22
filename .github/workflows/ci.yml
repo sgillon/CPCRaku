@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: ${{ matrix.rid }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            rid: win-x64
+          - os: ubuntu-latest
+            rid: linux-x64
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive   # Z80Core
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build
+        run: dotnet build -c Release
+
+      - name: Test
+        run: dotnet test -c Release --no-build
+
+      - name: ROM check
+        run: dotnet run --project src/CPCRaku -c Release --no-build -- --about
+
+      # Runners have no display or sound card: SDL's dummy drivers let the
+      # front end start, render and play audio without either.
+      - name: SDL smoke test
+        env:
+          SDL_VIDEO_DRIVER: dummy
+          SDL_AUDIO_DRIVER: dummy
+        run: dotnet run --project src/CPCRaku -c Release --no-build -- --sdl-test --frames=25
+
+      - name: Publish
+        run: dotnet publish src/CPCRaku -c Release -r ${{ matrix.rid }} --self-contained -o publish/${{ matrix.rid }}
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: CPCRaku-${{ matrix.rid }}
+          path: publish/${{ matrix.rid }}

@@ -1,0 +1,3 @@
+[submodule "external/Z80Core"]
+	path = external/Z80Core
+	url = https://github.com/sgillon/Z80Core.git

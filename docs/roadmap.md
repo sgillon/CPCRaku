@@ -1,0 +1,154 @@
+# Project roadmap
+
+The plan for CPCRaku, from an empty folder to a release that can be
+launched from LaunchBox. Drafted 2026-11-22 from the route in
+[feasibility-and-architecture.md](feasibility-and-architecture.md), which
+holds the decisions, the design and the reasoning. Every placement is
+expected to move as reality lands. This document is the shape, not the
+contract.
+
+## The shape
+
+- **v0.x**: internal milestones. Each one ends with something that can be
+  run and checked against WinAPE. No packaged releases.
+- **v1.0.0**: first public release. The sample library plays, and the
+  emulator launches cleanly from LaunchBox on Windows and Linux.
+- **Later**: unscheduled ideas, listed at the end.
+
+The sample software in `_example-software` (local only, not in git) is
+the test set. Each milestone's "done when" names the samples that prove it.
+
+## Milestone 0: foundations
+
+Nothing for a player to see. It sets up the project so every later
+milestone builds and tests on both platforms from day one.
+
+- **Repository.** Git, private on GitHub (`sgillon/CPCRaku`), MIT
+  licence, and a `.gitignore` whose first rule keeps every `_`-prefixed
+  file and folder out of git.
+- **Solution layout.**
+  - `src/CPCRaku.Core`: the machine. Pure .NET, no SDL.
+  - `src/CPCRaku`: the SDL3 front end.
+  - `tests/CPCRaku.Tests`: xUnit tests.
+  - `external/Z80Core`: the CPU, as a git submodule. An empty
+    `external/Directory.Build.props` keeps CPCRaku's build settings off
+    the submodule.
+- **ROMs.** The five system ROMs and Amstrad's permission statement in
+  `roms/`, copied next to the program at build and publish time. A
+  catalogue identifies each ROM by SHA-1, and later chooses the firmware
+  trap addresses. `CPCRaku --about` shows the copyright notice and checks
+  the files.
+- **SDL trial.** `CPCRaku --sdl-test`, a permanent diagnostic: the 27
+  CPC colours with a moving marker, a tone (F1 or gamepad A), the typed
+  characters (the emulator maps keys by character, so this shows exactly
+  what it will receive), and gamepad state in the title bar.
+- **CI.** GitHub Actions on every push, for Windows x64 and Linux x64:
+  build, test, the ROM check, an SDL smoke test using SDL's dummy video
+  and audio drivers, and a self-contained publish uploaded as a build
+  artifact.
+- **Reference notes.** [`docs/developer/system-overview.md`](developer/system-overview.md):
+  clocks, memory map, RAM configurations, I/O decoding, the gate array,
+  PPI, video addressing and interrupts. The detailed notes for each chip
+  are written as the milestone that needs them starts, from the manuals
+  and schematics in `_technical-docs`, so they're checked against the
+  code that uses them.
+
+**Done when** CI passes on both platforms and the SDL trial runs on each.
+
+**Progress (2026-11-22):** done on Windows: the build, 20 tests,
+`--about`, and `--sdl-test` with both a real window and the dummy drivers.
+Waiting on the first CI run for Linux.
+
+## v0.1: boot to BASIC
+
+The 6128 in a window, at the `Ready` prompt, with typing.
+
+- **Memory.** The 128K, the RAM configurations, lower and upper ROM
+  paging, and writes always going to RAM.
+- **CPU timing.** The CPC's stretched instruction timing on top of
+  Z80Core, and interrupt acknowledge through
+  `HandleInterruptIfPending()`. If either reads badly from the host side,
+  a small additive Z80Core change is allowed (in its own repository, with
+  MZRaku's regression suite run against it).
+- **Gate array.** Pens, the hardware colour numbers, modes 0 to 3, ROM
+  enables, the interrupt counter, and mode changes at the next line.
+- **CRTC.** Registers R0 to R17, drawn one character (1 µs) at a time, so
+  mid-frame changes work. One CRTC type for now.
+- **PPI and keyboard.** The full matrix, typing by character with SHIFT
+  added or masked, and the keys that have no character.
+- **Frame and window.** The visible area settled, scaled up in whole
+  steps with aspect correction.
+- **Headless mode.** `--headless --frames=N --screenshot=<png>`, and a
+  regression suite of approved screenshots, as in MZRaku and APVSRaku.
+
+**Done when** the 6128 boots to `Ready` and typed BASIC programs run,
+matching WinAPE's screen.
+
+## v0.2: disk
+
+- DSK and extended DSK parsing, keeping everything extended DSK can
+  describe.
+- The µPD765A with two drives: all commands, with the result codes
+  protections depend on.
+- The AY-3-8912, resampled to 48 kHz.
+
+**Done when** `CAT` and `RUN"GHOST` typed by hand play Ghostbusters with
+sound. Mission Genocide and Switchblade, loaded by hand, also become the
+first video checks against WinAPE.
+
+## v0.3: the proof of concept
+
+- Autostart: the rules from the feasibility document, the typed command
+  at full speed, and a blank screen until the game starts.
+- Joysticks on gamepads.
+- `.zip` support for single images.
+
+**Done when** `CPCRaku "Ghostbusters (1985)(Activision).dsk"` goes
+straight into the game.
+
+## v0.4: the file layer
+
+The file store with the current-disk rules (shared and disk-specific
+files, the repeated-open rule), the AMSDOS traps, `.m3u` playlists with
+`#CPCRAKU:` settings, multi-image `.zip` files, and saves to `saves\`.
+
+**Done when:**
+- the Gauntlet disk multiload runs with no disk access delays
+- all 23 disk titles autostart correctly
+- Killed Until Dead and Pirates run across both sides with no swapping
+- Elite, Laser Squad and Lords of Midnight save and reload games through
+  `saves\`
+
+## v0.5: tape and the 464
+
+CDT pulse playback with the full common block set, motor control, warp,
+the cassette traps (including CAS READ with sync bytes), the shared tape
+position, side changes and rewinds, and the 464 and 464 + DDI-1 models.
+
+**Done when:**
+- Football Manager, Karnov (both sides) and A.P.B. load instantly
+- the custom-loader tapes load without intervention: Gauntlet,
+  Deflektor, Blood Brothers, the three Ocean Speedlock tapes, Booty,
+  Elite, and both sides of Laser Squad
+
+## v0.6: protection and swapping
+
+The sector-ID swap rule, `|CPM` boot, and the protected-disk edge cases.
+
+**Done when** the two CP/M titles, Robocop, Rolling Thunder, Super Cauldron
+and Prehistorik 2 boot, and Summer Games changes disks by itself.
+
+## v1.0.0: first public release
+
+- The whole sample library passes.
+- Launches cleanly from LaunchBox on Windows and Linux.
+- `settings.ini` documented.
+- Release packaging as in the sibling projects.
+
+## Later
+
+- Per-game shims: custom-loader acceleration (Speedlock first: three
+  samples already), swap hints, key profiles.
+- CRTC type selection, and demo-level video accuracy.
+- Snapshots.
+- The 664 and the Plus range.

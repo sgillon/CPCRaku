@@ -1,0 +1,186 @@
+# CPC system overview
+
+A working reference for the CPC 464 and 6128 hardware, collected in one
+place so later milestones don't need to dig through the manuals and
+schematics again. Figures marked **⚠ verify** are from memory or secondary
+sources. Each one gets checked against the schematics, the firmware manual
+or WinAPE before code depends on it, and the mark is then removed.
+
+The detailed notes for each chip are written as the milestone that needs
+them starts (see [the roadmap](../roadmap.md)):
+
+| Note | Written for |
+|---|---|
+| `gate-array.md`, `crtc-6845.md`, `ppi-8255.md`, `keyboard.md` | v0.1 |
+| `fdc-765.md`, `dsk-format.md`, `ay-3-8912.md` | v0.2 |
+| `firmware-jumpblock.md`, `amsdos.md` | v0.4 |
+| `cdt-format.md`, `tape-signal.md` | v0.5 |
+
+## Clocks and timing
+
+- 16 MHz master clock, divided by the gate array.
+- **Z80A at 4 MHz.** The gate array gives the video priority over memory,
+  so every CPU memory access is aligned to a 1 µs boundary. In practice
+  every instruction takes a whole number of microseconds ("NOPs"). For
+  example `NOP` is 1 µs, `LD A,(nn)` 4 µs, and `PUSH rr` 4 µs (11 T-states
+  on a plain Z80) **⚠ verify against the cpcwiki timing table**.
+- **CRTC at 1 MHz.** One character (two bytes of screen memory) per
+  microsecond.
+- **AY-3-8912 at 1 MHz.**
+- **Frame.** The firmware's CRTC settings give 64 µs lines and 312 lines,
+  so 19,968 µs per frame, about 50.08 Hz.
+
+## Memory
+
+| Range | Read | Write |
+|---|---|---|
+| &0000 to &3FFF | Lower ROM (the OS) when enabled, otherwise RAM | RAM |
+| &4000 to &BFFF | RAM | RAM |
+| &C000 to &FFFF | The selected upper ROM when enabled, otherwise RAM | RAM |
+
+- Writes always go to RAM, even where a ROM is paged in for reading.
+- **Upper ROMs:** BASIC is ROM 0. AMSDOS is ROM 7 (6128, or a 464 with
+  the DDI-1). Selecting a ROM number nothing answers gives BASIC
+  **⚠ verify**.
+- **Screen memory** is read by the video hardware straight from the base
+  64K, whatever the CPU's RAM configuration. It's normally &C000 to
+  &FFFF.
+
+### 6128 RAM configurations
+
+Written through the gate array's port with bits 7 and 6 set (the 6128's PAL
+decodes it). Bits 0 to 2 select the configuration. The table shows which
+16K bank of the 128K appears in each quarter of the address space. Banks 0
+to 3 are the base 64K, and banks 4 to 7 the extra 64K.
+
+| Config | &0000 | &4000 | &8000 | &C000 |
+|---|---|---|---|---|
+| 0 | 0 | 1 | 2 | 3 |
+| 1 | 0 | 1 | 2 | 7 |
+| 2 | 4 | 5 | 6 | 7 |
+| 3 | 0 | 3 | 2 | 7 |
+| 4 | 0 | 4 | 2 | 3 |
+| 5 | 0 | 5 | 2 | 3 |
+| 6 | 0 | 6 | 2 | 3 |
+| 7 | 0 | 7 | 2 | 3 |
+
+In config 3, the CPU sees bank 3 at &4000 **⚠ verify** what the video sees.
+
+## I/O ports
+
+The CPC decodes I/O ports partially, by individual address lines (active
+low), so each device answers a wide range of addresses. Software uses the
+conventional addresses below. Writing to an address that selects several
+devices at once writes to all of them.
+
+| Device | Selected by | Conventional ports |
+|---|---|---|
+| Gate array | A15 = 0, A14 = 1 | &7Fxx (write) |
+| 6128 RAM configuration | as the gate array, data bits 7 and 6 = 11 | &7Fxx (write) |
+| CRTC | A14 = 0; A9 and A8 select the function | &BCxx select register, &BDxx write register, &BExx status (type-dependent), &BFxx read register |
+| Upper ROM select | A13 = 0 | &DFxx (write the ROM number) |
+| Printer port | A12 = 0 | &EFxx |
+| PPI 8255 | A11 = 0; A9 and A8 select the port | &F4xx port A, &F5xx port B, &F6xx port C, &F7xx control |
+| Floppy disk controller (6128, DDI-1) | A10 = 0, A7 = 0; A8 and A0 select | &FA7E motor (write bit 0), &FB7E main status (read), &FB7F data |
+
+### Gate array (&7Fxx)
+
+Bits 7 and 6 of the value written select the function:
+
+| Bits 7, 6 | Function | Remaining bits |
+|---|---|---|
+| 00 | Select pen | Bit 4 = 1 selects the border. Otherwise bits 0 to 3 are the pen (0 to 15). |
+| 01 | Set the selected pen's colour | Bits 0 to 4: hardware colour number (0 to 31, mapped onto the 27 colours) |
+| 10 | Screen mode and ROM enable | Bits 0 and 1: mode. Bit 2 = 1 disables the lower ROM. Bit 3 = 1 disables the upper ROM. Bit 4 = 1 resets the interrupt counter. |
+| 11 | RAM configuration (6128 only) | Bits 0 to 2: config, as in the table above |
+
+The mode change takes effect at the next horizontal sync.
+
+### PPI 8255
+
+| Port | Direction | Bits |
+|---|---|---|
+| A | Both | Data to and from the AY-3-8912 |
+| B | Input | 0 VSYNC; 1 to 3 manufacturer name, set by links (7 = Amstrad); 4 refresh rate link (1 = 50 Hz); 5 expansion port /EXP; 6 printer busy; 7 cassette data in |
+| C | Output | 0 to 3 keyboard row; 4 cassette motor; 5 cassette data out; 6 and 7 AY-3-8912 BC1 and BDIR |
+
+AY bus control (BDIR, BC1): 00 inactive, 01 read from the AY, 10 write to
+the AY, 11 select an AY register.
+
+### Keyboard
+
+A matrix of 10 rows × 8 columns. The row is selected by PPI port C bits 0
+to 3, and the columns are read through the AY-3-8912's I/O port (register
+14). A pressed key reads as 0. Joystick 0 is row 9. Joystick 1 shares row 6
+with keyboard keys, so a second joystick also "presses" those keys
+**⚠ verify the bit order for both joysticks in v0.1**.
+
+## Video
+
+- The CRTC generates 14-bit memory addresses (MA) and a 3-bit row address
+  (RA). The gate array combines them into the screen address:
+
+  | Screen address bits | From |
+  |---|---|
+  | 15, 14 | MA13, MA12 (the 16K bank, normally &C000) |
+  | 13 to 11 | RA2 to RA0 (the line within the character row) |
+  | 10 to 1 | MA9 to MA0 |
+  | 0 | Which of the character's two bytes |
+
+  This is why each pixel line of a character row is &800 bytes after the
+  one above.
+- **Modes:** mode 0 is 160 × 200 in 16 colours, mode 1 is 320 × 200 in 4
+  colours, and mode 2 is 640 × 200 in 2 colours. Mode 3 (undocumented)
+  is 160 × 200 in 4 colours.
+- **Firmware CRTC settings** **⚠ verify against the firmware ROM**:
+
+  | Register | Value | Meaning |
+  |---|---|---|
+  | R0 | 63 | 64 characters per line (64 µs) |
+  | R1 | 40 | 40 characters displayed |
+  | R2 | 46 | Horizontal sync position |
+  | R3 | &8E | Sync widths |
+  | R4 | 38 | 39 character rows per frame |
+  | R6 | 25 | 25 rows displayed |
+  | R7 | 30 | Vertical sync position |
+  | R9 | 7 | 8 lines per character row |
+  | R12, R13 | &30, &00 | Screen at &C000 |
+
+- **Palette:** 16 pens plus the border, each set to one of 27 colours. The
+  firmware numbers colours 0 to 26 as 9 × green + 3 × red + blue, with
+  each level 0 to 2 (see `CpcPalette`). The gate array uses its own
+  hardware numbers, written up in `gate-array.md`.
+
+## Interrupts
+
+- The gate array raises an interrupt every 52 horizontal syncs: 300 times
+  a second, 6 per frame. The firmware runs the Z80 in interrupt mode 1
+  (RST &38).
+- The interrupt stays raised until the CPU accepts it. Accepting it clears
+  bit 5 of the gate array's line counter, so the next interrupt can't come
+  less than 32 lines later.
+- The counter is also brought into step with the vertical sync, 2 lines
+  after VSYNC starts, so the interrupts keep a fixed position in the frame
+  **⚠ verify the exact rule in v0.1**.
+- Z80Core's `HandleInterruptIfPending()` is public. The machine calls it
+  before each `Step()`, and a non-zero return means the interrupt was
+  accepted.
+
+## Disk
+
+- 6128: µPD765A floppy disk controller, one built-in 3" drive (drive A).
+  An optional second drive is drive B.
+- 464: the same controller in the DDI-1 interface, with AMSDOS in its ROM.
+- The motor control (&FA7E bit 0) drives all drives together.
+- Disk formats seen in the samples: data format (sector IDs &C1 to &C9, 9 ×
+  512-byte sectors, 40 tracks, no reserved tracks) and system or vendor
+  format (IDs &41 to &49, 2 reserved tracks holding the CP/M boot). Plus
+  everything copy protection does on top. See
+  [feasibility-and-architecture.md](../feasibility-and-architecture.md#what-the-sample-software-shows).
+
+## Tape
+
+- One input bit (PPI port B bit 7) and one output bit (PPI port C bit 5),
+  with motor control on PPI port C bit 4.
+- The 6128 has no built-in tape deck but has the socket. `|TAPE` switches
+  the firmware's file calls from AMSDOS to the tape routines.

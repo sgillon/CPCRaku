@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The emulation core: no SDL or other platform dependency, so the machine
+       can be driven and tested without a window. -->
+  <PropertyGroup>
+    <RootNamespace>CPCRaku.Core</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\external\Z80Core\Z80Core.csproj" />
+  </ItemGroup>
+
+</Project>

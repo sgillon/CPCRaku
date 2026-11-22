@@ -545,7 +545,8 @@ with integer scaling and aspect correction as in APVSRaku.
 
 ## Route to the proof of concept and beyond
 
-A first outline, to become `docs/roadmap.md`.
+A first outline. The live version, with progress, is
+[roadmap.md](roadmap.md).
 
 - **Milestone 0: foundations.** Git, a private GitHub repository, the
   solution layout, the Z80Core submodule, `.gitignore` with the `_`

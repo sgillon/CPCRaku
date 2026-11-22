@@ -1,0 +1,5 @@
+<Project>
+  <!-- Deliberately empty. Submodules under external/ (Z80Core) carry their own
+       build settings; this file stops MSBuild from applying CPCRaku's root
+       Directory.Build.props (product name, version, target framework) to them. -->
+</Project>
