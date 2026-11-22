@@ -84,10 +84,28 @@ positions:
 - During either sync the output is black. Otherwise it's the border colour
   outside the CRTC's display area.
 
-The frame is **768 × 272**: 48 characters of mode 2 pixels by 272 lines,
+The frame is **768 × 270**: 48 characters of mode 2 pixels by 270 lines,
 one row per line. It's shown, and saved by `--screenshot`, with the rows
-doubled (768 × 544). The window starts 14 µs after HSYNC starts and 36 lines
-after VSYNC starts. With the firmware's CRTC settings that gives 4
-characters of border left and right, and 36 lines top and bottom, around
-the 40 × 25 screen. **⚠ Compare the framing with WinAPE's**, and adjust
-`WindowLeft` and `WindowTop` if needed.
+doubled (768 × 540), the same size as WinAPE's screenshots. The window
+starts 14 µs after HSYNC starts and 31 lines after VSYNC starts. With the
+firmware's CRTC settings that gives 4 characters of border left and right,
+41 lines above and 29 below the 40 × 25 screen. That matches WinAPE's
+screenshot of the 6128 boot screen line for line, and to the pixel across
+(`_reference/screenshots/6128-boot-screen.png`, local only).
+
+WinAPE smooths its picture horizontally, so its screenshots have blended
+pixels at colour edges and a darker left-hand column. They can't be compared
+pixel for pixel with ours unless that smoothing is turned off.
+
+## Colour levels
+
+WinAPE's boot screen shows Blue as `#000063` and Bright Yellow as
+`#F7F700`, where CPCRaku uses `#000080` and `#FFFF00`. The screenshot suite
+has two colour charts (`colours-0-15`, `colours-11-26`: 16 full-width bands
+each, firmware colours top to bottom, black border). The same BASIC in
+WinAPE gives every colour's values to copy:
+
+```
+MODE 0:BORDER 0:FOR p=0 TO 15:INK p,p:NEXT:FOR p=0 TO 15:PAPER p:PRINT SPACE$(20);:NEXT
+MODE 0:BORDER 0:FOR p=0 TO 15:INK p,p+11:NEXT:FOR p=0 TO 15:PAPER p:PRINT SPACE$(20);:NEXT
+```

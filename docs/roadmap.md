@@ -95,20 +95,22 @@ WinAPE.
   microseconds), the interrupt, the gate array, the CRTC (type 0, per
   character), the PPI and keyboard, and the AY registers.
 - Done: no Z80Core change was needed.
-- Done: the frame is 768 × 272, one row per line, shown and saved with the
-  rows doubled (768 × 544).
+- Done: the frame is 768 × 270, one row per line, shown and saved with the
+  rows doubled (768 × 540). Its framing matches WinAPE's screenshot of the
+  6128 boot screen.
 - Done: `--headless`, `--screenshot`, `--type` and `--type-at`.
-- Done: 65 tests. They include tables checked against the ROMs (keyboard,
+- Done: 67 tests. They include tables checked against the ROMs (keyboard,
   colours, CRTC), frame timing, 300 interrupts a second, RAM
-  configurations, and six approved screenshots (both boot screens and
-  modes 0, 1 and 2).
+  configurations, and eight approved screenshots (both boot screens, modes
+  0, 1 and 2, and two colour charts).
 - Done: a CI step boots the emulator in its window on SDL's dummy drivers.
 - Done: chip notes [gate-array.md](developer/gate-array.md),
   [crtc-6845.md](developer/crtc-6845.md),
   [ppi-8255.md](developer/ppi-8255.md) and
   [keyboard.md](developer/keyboard.md).
-- Waiting: comparing the framing (border sizes) and colours with WinAPE
-  screenshots.
+- Waiting: WinAPE's colour levels. Its blue and yellow are a little darker
+  than CPCRaku's, and two colour-chart screenshots would give all 27 (see
+  [gate-array.md](developer/gate-array.md#colour-levels)).
 - Waiting (from Milestone 0): the hands-on Linux check.
 - Simplified for later: exact instruction timings, other CRTC types, and
   aspect correction beyond doubling the rows. Typing runs at 4 frames a

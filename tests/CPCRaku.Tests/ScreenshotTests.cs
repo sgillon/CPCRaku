@@ -29,7 +29,14 @@ public class ScreenshotTests(ITestOutputHelper output)
         { "mode0-pens", CpcModel.Cpc6128, "MODE 0:SPEED INK 255,255:FOR i=0 TO 15:PEN i:PAPER 15-i:PRINT \"Pen\";i:NEXT\n", 50 },
         { "mode2-text", CpcModel.Cpc6128, "MODE 2:INK 0,0:INK 1,26:BORDER 13:FOR i=32 TO 255:PRINT CHR$(1);CHR$(i);:NEXT\n", 150 },
         { "464-graphics", CpcModel.Cpc464, "MODE 1:FOR i=0 TO 400 STEP 8:PLOT 0,i,1+i MOD 3:DRAW 639,400-i:NEXT\n", 500 },
+        // Every firmware colour as a band, top to bottom: 0 to 15, then 11 to 26.
+        { "colours-0-15", CpcModel.Cpc6128, ColourChart(0), 250 },
+        { "colours-11-26", CpcModel.Cpc6128, ColourChart(11), 250 },
     };
+
+    /// <summary>16 full-width bands in pens 0 to 15, set to firmware colours first to first + 15.</summary>
+    public static string ColourChart(int first) =>
+        $"MODE 0:BORDER 0:FOR p=0 TO 15:INK p,p+{first}:NEXT:FOR p=0 TO 15:PAPER p:PRINT SPACE$(20);:NEXT\n";
 
     [Theory]
     [MemberData(nameof(Cases))]

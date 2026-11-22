@@ -11,8 +11,9 @@ namespace CPCRaku.Core.Video;
 /// sends it back to the left and down a line; VSYNC sends it back to the top
 /// and completes a frame. Without syncs (a program can stop them) it free-runs,
 /// as a monitor would, so the picture never stops.</para>
-/// <para>The frame is 48 characters by 272 lines: the firmware's 40 × 25 screen
-/// with 4 characters of border each side and 36 lines above and below. Pixels
+/// <para>The frame is 48 characters by 270 lines, framed as WinAPE frames it:
+/// the firmware's 40 × 25 screen with 4 characters of border each side, 41
+/// lines above and 29 below. Pixels
 /// are mode 2 pixels (16 to a character), and each line is one row. Shown as
 /// it would look, each row is doubled (see <see cref="DisplayHeight"/>).</para>
 /// </remarks>
@@ -21,15 +22,16 @@ public sealed class Screen
     public const int Columns = 48;
     public const int PixelsPerCharacter = 16;
     public const int Width = Columns * PixelsPerCharacter;    // 768
-    public const int Height = 272;
-    public const int DisplayHeight = Height * 2;              // 544, rows doubled
+    public const int Height = 270;
+    public const int DisplayHeight = Height * 2;              // 540, rows doubled
 
     /// <summary>
     /// Where the window starts, in characters after HSYNC starts and lines
     /// after VSYNC starts. With the firmware's CRTC settings (HSYNC at character
-    /// 46 of 64, VSYNC at row 30 of 39) this centres the 40 × 25 screen.
+    /// 46 of 64, VSYNC at row 30 of 39) this matches WinAPE's picture of the
+    /// 6128 boot screen line for line.
     /// </summary>
-    private const int WindowLeft = 14, WindowTop = 36;
+    private const int WindowLeft = 14, WindowTop = 31;
 
     /// <summary>A monitor gives up waiting for a sync after this long.</summary>
     private const int MaxLineLength = 80, MaxLines = 340;
