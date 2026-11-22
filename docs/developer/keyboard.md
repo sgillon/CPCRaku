@@ -28,7 +28,10 @@ against both ROMs. In row 9, the table calls fire 2 "X" and fire 1 "Z".
 
 Joystick 1 shares row 6, with its bits in the same order as joystick 0's:
 up, down, left, right, fire 2 and fire 1 on keys 6, 5, R, T, G and F.
-**⚠ verify** with a two-player game and two gamepads.
+**⚠ verify** with a two-player game and two gamepads, though it's low
+priority. The CPC has one joystick port, and a second stick had to
+daisy-chain through the first (which few sticks supported), so few games
+use joystick 1.
 
 ## Joysticks (SdlJoysticks)
 
