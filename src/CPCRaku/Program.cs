@@ -59,6 +59,9 @@ internal static unsafe class Program
         CLR; F11 or Alt+Enter is full screen.
         """;
 
+    /// <summary>The blank disk that comes after the game's own, and its name in <c>saves\&lt;name&gt;\disks</c>.</summary>
+    private const string SaveDiskName = "Save disk.dsk";
+
     private const string RomNotice = """
         The CPC system ROMs are copyright Amstrad plc and Locomotive Software Ltd.
         Amstrad have kindly given their permission for the redistribution of
@@ -111,6 +114,10 @@ internal static unsafe class Program
             try
             {
                 media = MediaLoader.Load(mediaPaths);
+                // A blank disk after the game's own, for games that save to a
+                // disk of their own. Kept, once written to, as any disk is.
+                var saveDisk = new LoadedDisk(DskImage.BlankData(SaveDiskName), SaveDiskName);
+                media = media with { Disks = [.. media.Disks, saveDisk] };
                 savesFolder = Path.Combine(AppContext.BaseDirectory, "saves", media.Name);
                 diskSaves = new DiskSaves(Path.Combine(savesFolder, "disks")) { Log = Console.WriteLine };
                 media = media with { Disks = diskSaves.Restore(media.Disks) };
@@ -140,8 +147,8 @@ internal static unsafe class Program
                 return Fail("The CPC 464 has no disk drive, so it can't use a disk image. Leave out --model=464.");
 
             var first = media.Disks[0];
-            if (media.Disks.Count > 1)
-                Console.WriteLine($"Disks: {string.Join(", ", media.Disks.Select((d, i) => $"{i + 1} {d.Name}"))}.");
+            if (media.Disks.Count > 2)
+                Console.WriteLine($"Disks: {string.Join(", ", media.Disks.SkipLast(1).Select((d, i) => $"{i + 1} {d.Name}"))}.");
             var choice = AutoStart.Choose(first.Disk, first.Name, run);
             Console.WriteLine(choice.Command is null
                 ? $"Autostart: nothing ({choice.Reason})."
@@ -156,7 +163,10 @@ internal static unsafe class Program
             machine = new CpcMachine(model, roms);
             if (media is not null && traps)
             {
-                var store = new FileStore(media.Disks.Select(d => d.Disk).ToList(), savesFolder) { Log = Console.WriteLine };
+                var store = new FileStore(media.Disks.Select(d => d.Disk).ToList(), savesFolder, saveDisk: media.Disks.Count - 1)
+                {
+                    Log = Console.WriteLine,
+                };
                 var files = machine.UseFiles(store);
                 files.Warn = Console.Error.WriteLine;
                 if (logFiles)

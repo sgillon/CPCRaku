@@ -205,8 +205,8 @@ files, the repeated-open rule), the AMSDOS traps, `.m3u` playlists with
 - Elite, Laser Squad and Lords of Midnight save and reload games through
   `saves\`
 
-**Progress (2026-11-23):** done. Every check above passed by hand. One gap
-remains: Pirates' save disk (below).
+**Progress (2026-11-23):** done. Every check above passed by hand. Pirates'
+save disk (below) is built and tested, and waits for a check by hand.
 - Done: the file store, holding every readable file from every disk. It
   covers shared and disk-specific files, the current disk, the extension
   order, the repeated-open rule and saves first. See
@@ -226,7 +226,7 @@ remains: Pirates' save disk (below).
   and Rolling Thunder's title palette. Both now match WinAPE.
 - Done: in headless runs, all 23 titles reach their own screens. Loads are
   near-instant: Ghostbusters starts at frame 123 rather than 208.
-- Done: 223 tests, including the store's rules, the traps in a running
+- Done: 244 tests, including the store's rules, the traps in a running
   machine (load, `RUN` of ASCII and protected BASIC, save and reload, a
   missing file, a disk check after a key press), saving written disks,
   playlists and zips, and the `HALT` fix.
@@ -260,8 +260,16 @@ remains: Pirates' save disk (below).
   &A79F for writing), and the buffer is left alone. In a headless run
   (with the opening duel patched out of PICK.BAS in memory) the game now
   loads TOWN.BAS from side 2 and reaches Port Royale.
-- Open: Pirates' save disk holds an ID.BIN of 3. A saved file comes before
-  the disks', so once saved it would hide both game disks' ID.BIN.
+- Done, to check by hand: Pirates' save disk. Pirates keeps saved games on
+  a disk of their own, which it marks with an ID.BIN holding 3. It writes
+  that file when the player picks "INITIALISE DISK", then asks for the save
+  disk by name before each save or load. There's now always a blank save
+  disk after the game's own, kept in `saves\<name>\disks\` once written to.
+  The traps read the text a game prints through the firmware, so "INSERT
+  GAME SAVE DISK", "A FORMATTED DISK" and "SIDE 2" each put in the disk
+  they name once the player presses. Checks after a menu pick leave the
+  disk where it is. AMSDOS writes to the save disk itself, so `|ERA` and
+  `CAT` work there too.
 - Not done (later, if games need them): swapping disks by sector ID for
   loaders that bypass AMSDOS, and disk hotkeys.
 

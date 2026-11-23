@@ -35,10 +35,18 @@ public sealed class FileStore
     private readonly Dictionary<FileKey, Entry> _files = [];
     private readonly Dictionary<FileKey, StoredFile> _saves = [];
     private FileKey? _lastOpened;
+    private int _menuStays;   // the same file checked again after a menu pick, kept on the same disk, this many times running
     private readonly long[] _indexedWrites;
     private int _currentDisk;
 
     private readonly record struct FileKey(int User, string Name, string Extension);
+
+    /// <summary>
+    /// How many times running a file can be checked again after a menu pick
+    /// before the disk moves on anyway: a way out for a game that draws its
+    /// own prompt but prints other text through the firmware.
+    /// </summary>
+    private const int MenuStaysAllowed = 3;
 
     /// <summary>The longest a disk-identity file can be: one record.</summary>
     private const int IdentityMaxLength = 128;
@@ -62,10 +70,18 @@ public sealed class FileStore
 
     /// <param name="disks">The disks in playlist order; the first starts in drive A.</param>
     /// <param name="savesFolder">Where saved files go (created when needed), or null to keep them in memory only.</param>
-    public FileStore(IReadOnlyList<DskImage> disks, string? savesFolder = null)
+    /// <param name="saveDisk">
+    /// The save disk, an index into <paramref name="disks"/>: the last one,
+    /// a blank disk that stands in for the one a player would keep saved
+    /// games on. Null for none.
+    /// </param>
+    public FileStore(IReadOnlyList<DskImage> disks, string? savesFolder = null, int? saveDisk = null)
     {
+        if (saveDisk is { } s && s != disks.Count - 1)
+            throw new ArgumentOutOfRangeException(nameof(saveDisk), "The save disk must be the last disk.");
         Disks = disks;
         SavesFolder = savesFolder;
+        SaveDisk = saveDisk;
         _indexedWrites = new long[disks.Count];
         for (int d = 0; d < disks.Count; d++) Index(d);
         Classify();
@@ -123,6 +139,15 @@ public sealed class FileStore
 
     public string? SavesFolder { get; }
 
+    /// <summary>The save disk (see the constructor), or null.</summary>
+    public int? SaveDisk { get; }
+
+    /// <summary>How many of the game's own disks there are: all of them but the save disk.</summary>
+    public int GameDisks => SaveDisk ?? Disks.Count;
+
+    /// <summary>True if the save disk is in drive A.</summary>
+    public bool SaveDiskIn => _currentDisk == SaveDisk;
+
     /// <summary>Reports each change of the current disk, and other things worth logging.</summary>
     public Action<string>? Log { get; set; }
 
@@ -165,40 +190,88 @@ public sealed class FileStore
     /// <item>one on another disk, which becomes the current disk</item>
     /// </list>
     /// A name without an extension tries blank, BAS and BIN at each step.
-    /// Two rules stand in for the player changing disks when a game checks
-    /// which disk is in, as "insert disk 2, then press fire" prompts do:
+    /// With the save disk in, its own files come before all of these.
+    /// Rules stand in for the player changing disks when a game checks which
+    /// disk is in, as "insert disk 2, then press fire" prompts do:
     /// <list type="bullet">
-    /// <item>opening a disk-identity file just after the player pressed a key
-    /// or fire moves on to the next disk that has it</item>
+    /// <item>a disk prompt the player has answered puts in the disk it names
+    /// (see <see cref="FollowPrompt"/>)</item>
+    /// <item>otherwise, opening a disk-identity file just after the player
+    /// pressed a key or fire moves on to the next disk that has it</item>
     /// <item>opening a disk-specific file twice in a row moves on to the next
     /// disk that has it (the repeated-open rule)</item>
     /// </list>
+    /// Neither of the last two applies if the game printed something other
+    /// than a prompt (a menu the player picked from), unless the same file has
+    /// been checked that way <see cref="MenuStaysAllowed"/> times running.
     /// </summary>
     /// <param name="defaultUser">The user number to use if the name doesn't give one.</param>
-    /// <param name="afterInput">True if the player has pressed a key or fire since the last file call.</param>
-    /// <returns>The file, or null if no disk has it.</returns>
-    public StoredFile? Open(AmsdosName name, int defaultUser = 0, bool afterInput = false)
+    /// <param name="afterInput">True if the player has pressed a key or fire since the last file opened.</param>
+    /// <param name="prompt">What the game printed since the last file opened.</param>
+    /// <returns>The file, or null if it isn't there: AMSDOS then looks on the disk in drive A.</returns>
+    public StoredFile? Open(AmsdosName name, int defaultUser = 0, bool afterInput = false, DiskPrompt prompt = default)
     {
         int user = name.User ?? defaultUser;
         RefreshWrittenDisks();
-        var found = Find(user, name, afterInput);
+        bool followed = afterInput && FollowPrompt(prompt);
+        bool menu = prompt.Kind == PromptKind.NoPrompt;
+        bool checkedAgain = _lastOpened is { } last && last.User == user && last.Name == name.Name &&
+                            (name.Extension is null || last.Extension == name.Extension);
+        if (menu && afterInput && checkedAgain && ++_menuStays > MenuStaysAllowed) menu = false;
+        if (!menu || !afterInput || !checkedAgain) _menuStays = 0;
+        var found = Find(user, name, followed, nextDisk: afterInput && !followed && !menu, repeatable: !followed && !menu);
         _lastOpened = found is null ? null : new FileKey(found.User, found.Name, found.Extension);
         return found;
     }
 
-    private StoredFile? Find(int user, AmsdosName name, bool afterInput)
+    /// <summary>
+    /// Puts in the disk a prompt asks for: the save disk for "save disk",
+    /// "blank disk" or "formatted disk", or game disk <i>n</i> for "side
+    /// <i>n</i>" or "disk <i>n</i>". Call it once the player has answered.
+    /// </summary>
+    /// <returns>True if the prompt named a disk there is.</returns>
+    public bool FollowPrompt(DiskPrompt prompt)
+    {
+        if (prompt.Kind != PromptKind.Prompt) return false;
+        if (prompt.SaveDisk && SaveDisk is { } save)
+        {
+            SwapTo(save, "the game asked for a save disk");
+            return true;
+        }
+        if (prompt.Disk is { } n && n >= 1 && n <= GameDisks)
+        {
+            SwapTo(n - 1, $"the game asked for disk {n}");
+            return true;
+        }
+        return false;
+    }
+
+    /// <param name="followed">True if the player has just put in the disk a prompt asked for.</param>
+    /// <param name="nextDisk">True if the player has just pressed for a disk check that didn't name a disk.</param>
+    /// <param name="repeatable">
+    /// False if the repeated-open rule is off: the disk was just put in as asked,
+    /// or the game printed something other than a prompt since the last file
+    /// call (a menu, not a complaint about the disk).
+    /// </param>
+    private StoredFile? Find(int user, AmsdosName name, bool followed, bool nextDisk, bool repeatable)
     {
         foreach (string ext in name.Extensions)
-            if (_saves.TryGetValue(new FileKey(user, name.Name, ext), out var saved)) return saved;
+        {
+            var key = new FileKey(user, name.Name, ext);
+            if (!_saves.TryGetValue(key, out var saved)) continue;
+            // With the save disk in, its own files come before saves kept as files.
+            if (SaveDiskIn && _files.TryGetValue(key, out var onDisks) && onDisks.On(_currentDisk) is not null) continue;
+            return saved;
+        }
 
         foreach (string ext in name.Extensions)
         {
             var key = new FileKey(user, name.Name, ext);
             if (!_files.TryGetValue(key, out var entry)) continue;
             if (entry.Shared) return entry.On(_currentDisk) ?? entry.Copies[0];
-            if (entry.On(_currentDisk) is not { } here) continue;
-            bool again = key == _lastOpened && entry.Copies.Count > 1;
-            if (again || afterInput && entry.Identity)
+            var here = entry.On(_currentDisk);
+            bool again = repeatable && here is not null && key == _lastOpened && entry.Copies.Count > 1;
+            if (again || nextDisk && entry.Identity)
             {
                 // Asked for again straight away, the game didn't like this disk's
                 // copy; or the player has just answered an "insert disk" prompt.
@@ -206,12 +279,15 @@ public sealed class FileStore
                 SwapTo(next.Disk, again ? $"{next.FullName} was opened again" : $"{next.FullName} was checked after a key press");
                 return next;
             }
-            return here;
+            if (here is not null) return here;
         }
 
         foreach (string ext in name.Extensions)
         {
             if (!_files.TryGetValue(new FileKey(user, name.Name, ext), out var entry)) continue;
+            // A disk check reads the disk that's in. A blank save disk has no
+            // identity file, and the game needs to see that.
+            if (entry.Identity && (followed || SaveDiskIn)) continue;
             var copy = entry.Copies[0];
             SwapTo(copy.Disk, $"{copy.FullName} is on it");
             return copy;
@@ -221,6 +297,7 @@ public sealed class FileStore
 
     private void SwapTo(int disk, string reason)
     {
+        if (disk == _currentDisk) return;
         Log?.Invoke($"Disk {disk + 1} ({Disks[disk].Name}) is now in drive A: {reason}.");
         CurrentDisk = disk;
     }

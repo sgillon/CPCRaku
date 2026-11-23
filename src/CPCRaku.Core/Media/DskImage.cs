@@ -174,6 +174,29 @@ public sealed class DskImage
 
     public static DskImage Load(string path) => Parse(File.ReadAllBytes(path), Path.GetFileName(path));
 
+    /// <summary>
+    /// A blank disk as AMSDOS formats it in its data format: one side of 40
+    /// tracks, each of nine 512-byte sectors numbered &amp;C1 to &amp;C9
+    /// (interleaved), every byte &amp;E5. An empty directory, and 178K free.
+    /// </summary>
+    public static DskImage BlankData(string name)
+    {
+        const int cylinders = 40;
+        byte[] order = [0xC1, 0xC6, 0xC2, 0xC7, 0xC3, 0xC8, 0xC4, 0xC9, 0xC5];
+        var tracks = new DskTrack[cylinders, 1];
+        for (int c = 0; c < cylinders; c++)
+        {
+            var sectors = order.Select(r =>
+            {
+                var data = new byte[512];
+                Array.Fill(data, (byte)0xE5);
+                return new DskSector((byte)c, 0, r, 2, 0, 0, [data]);
+            }).ToList();
+            tracks[c, 0] = new DskTrack(c, 0, 0x52, 0xE5, sectors);
+        }
+        return new DskImage(name, true, "CPCRaku", tracks);
+    }
+
     /// <exception cref="InvalidDataException">The data isn't a DSK image.</exception>
     public static DskImage Parse(byte[] data, string name)
     {

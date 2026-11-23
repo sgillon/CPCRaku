@@ -24,7 +24,8 @@ loads its files instantly from any of its disks, but can't use tapes
 yet.** Give it a `.dsk`, a `.zip` or an `.m3u` playlist, and it picks the
 program, types the command behind a black screen, and shows the game as it
 starts. Saved games go in `saves\` next to CPCRaku, whether the game saves
-files or writes to the disk itself. Gamepads are
+files, writes to the disk itself, or asks for a save disk of its own (there's
+always a blank one to hand). Gamepads are
 the CPC's joysticks. The plan is in [docs/roadmap.md](docs/roadmap.md), and the
 reasoning behind it in
 [docs/feasibility-and-architecture.md](docs/feasibility-and-architecture.md).

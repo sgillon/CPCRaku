@@ -25,6 +25,12 @@ public sealed class AmsdosTraps
     // AMSDOS's error numbers.
     public const byte ErrorNotOpenAsExpected = 0x0E, ErrorHardEndOfFile = 0x0F, ErrorSoftEndOfFile = 0x1A;
 
+    /// <summary>TXT OUTPUT: what BASIC's PRINT, and most firmware text, goes through.</summary>
+    public const ushort TxtOutput = 0xBB5A;
+
+    /// <summary>The most printed text kept between files opened: enough for a few prompts and menus.</summary>
+    private const int PrintedKept = 1024;
+
     private const byte FarCall = 0xDF;                  // RST 3
     private const int AmsdosRom = 7;
     private const ushort WorkspacePointer = 0xBE7D;     // AMSDOS's workspace (normally &A700): drive, then user
@@ -35,7 +41,8 @@ public sealed class AmsdosTraps
 
     private readonly CpcMachine _machine;
     private InStream? _in;
-    private long _pressesAtLastCall;   // the player's presses as of the last call answered
+    private long _pressesAtLastCall;   // the player's presses as of the last file opened
+    private readonly System.Text.StringBuilder _printed = new();   // text printed since the last file opened
     private OutStream? _out;
 
     private enum InState { Opened, Char, Direct }
@@ -91,6 +98,7 @@ public sealed class AmsdosTraps
     {
         _in = null;
         _out = null;
+        _printed.Clear();
     }
 
     /// <summary>
@@ -101,6 +109,11 @@ public sealed class AmsdosTraps
     {
         var cpu = _machine.Cpu;
         ushort pc = cpu.PC;
+        if (pc == TxtOutput)
+        {
+            NotePrinted((char)cpu.A);
+            return false;
+        }
         if (pc < InOpen || pc > OutDirect || (pc - InOpen) % 3 != 0 || !IsAmsdosEntry(pc)) return false;
 
         bool answered = pc switch
@@ -119,15 +132,36 @@ public sealed class AmsdosTraps
             OutDirect => WriteDirect(cpu),
             _ => false,
         };
+
+        // A file opened, here or by AMSDOS: start afresh on what the player
+        // has pressed and the game has printed. Only opens count, because
+        // BASIC's LOAD abandons any file first, just after the player answered.
+        if (pc is InOpen or OutOpen)
+        {
+            _pressesAtLastCall = _machine.Keyboard.PlayerPresses;
+            _printed.Clear();
+        }
         if (!answered) return false;
 
         CallsAnswered++;
-        _pressesAtLastCall = _machine.Keyboard.PlayerPresses;
         var memory = _machine.Memory;
         cpu.PC = (ushort)(memory.Read(cpu.SP) | memory.Read((ushort)(cpu.SP + 1)) << 8);
         cpu.SP += 2;
         return true;
     }
+
+    /// <summary>Keeps a character the game printed, for reading disk prompts.</summary>
+    private void NotePrinted(char c)
+    {
+        if (_printed.Length >= PrintedKept) _printed.Remove(0, PrintedKept / 2);
+        _printed.Append(c);
+    }
+
+    /// <summary>The player has pressed a key or fire since the last file opened.</summary>
+    private bool AfterInput => _machine.Keyboard.PlayerPresses != _pressesAtLastCall;
+
+    /// <summary>The disk prompt, if any, in what the game printed since the last file opened.</summary>
+    public DiskPrompt Prompt => DiskPrompt.Read(_printed.ToString());
 
     /// <summary>True if the entry still holds AMSDOS's far call: <c>RST 3</c> and a far address in ROM 7.</summary>
     private bool IsAmsdosEntry(ushort pc)
@@ -185,8 +219,12 @@ public sealed class AmsdosTraps
     {
         if (_in is not null) return Fail(cpu, ErrorNotOpenAsExpected);
         if (RequestedName(cpu) is not var (name, user)) return false;
-        bool afterInput = _machine.Keyboard.PlayerPresses != _pressesAtLastCall;
-        if (Store.Open(name, user, afterInput) is not { } file) return false;   // AMSDOS looks, and reports "not found"
+        if (Store.Open(name, user, AfterInput, Prompt) is not { } file)
+        {
+            // AMSDOS looks on the disk in drive A, and reports "not found".
+            if (Store.SaveDiskIn) Trace?.Invoke($"{name} isn't on the save disk");
+            return false;
+        }
 
         ushort buffer = cpu.DE;
         byte[] header = file.HasHeader
@@ -265,6 +303,14 @@ public sealed class AmsdosTraps
     {
         if (_out is not null) return Fail(cpu, ErrorNotOpenAsExpected);
         if (RequestedName(cpu) is not var (name, user)) return false;
+        if (AfterInput) Store.FollowPrompt(Prompt);
+        if (Store.SaveDiskIn)
+        {
+            // Onto the save disk: AMSDOS writes it, so that it's a disk like
+            // any other, which the game can also erase from or catalogue.
+            Trace?.Invoke($"Save {name} to the save disk");
+            return false;
+        }
 
         // The header the caller may fill in (type, addresses) before writing.
         ushort buffer = cpu.DE;

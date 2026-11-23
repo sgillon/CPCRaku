@@ -141,6 +141,40 @@ public class AmsdosContentsTests
     }
 }
 
+public class DiskPromptTests
+{
+    [Theory]
+    // Pirates: bit 7 marks the ends of its lines, and &A3 is a box character.
+    [InlineData("£INSERT GAME SAVE DISËTHEN..® PRESS THE TRIGGER®", true, null)]
+    [InlineData("INSERT A FORMATTED DISK THEN.. PRESS THE TRIGGER", true, null)]
+    [InlineData("INSERT YOUR GAME SAVE DISK£ THEN  PRESS TRIGGER", true, null)]
+    [InlineData("£INSERT GAME DISK SIDE 2£THEN..® PRESS THE TRIGGER", false, 2)]
+    [InlineData("LOAD COMPLETED, NOW\r\nINSERT GAME DISK (SIDE 1)", false, 1)]
+    [InlineData("Please insert side B and press a key", false, 2)]
+    [InlineData("Insert disc 1", false, 1)]
+    [InlineData("Turn the disk over", false, null)]
+    [InlineData("INSERT GAME DISK SIDE 2 ... INSERT A BLANK DISK", true, null)]   // the last request counts
+    [InlineData("INSERT A BLANK DISK ... INSERT GAME DISK SIDE 2", false, 2)]
+    public void Reads_which_disk_a_prompt_asks_for(string printed, bool saveDisk, int? disk)
+    {
+        var prompt = DiskPrompt.Read(printed);
+        Assert.Equal(PromptKind.Prompt, prompt.Kind);
+        Assert.Equal(saveDisk, prompt.SaveDisk);
+        Assert.Equal(disk, prompt.Disk);
+    }
+
+    [Theory]
+    [InlineData(" CITIES TAKE SUN SIGHT SAVE GAME")]   // Pirates' town menu
+    [InlineData("PRESS RETURN TO CONTINUE")]           // "turn" only as a word
+    [InlineData("Ready")]
+    public void Other_text_is_not_a_prompt(string printed) => Assert.Equal(PromptKind.NoPrompt, DiskPrompt.Read(printed).Kind);
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("\u001F\u0005\u000C\r\n")]   // LOCATE, CLS and new lines
+    public void Nothing_printed_is_told_apart(string printed) => Assert.Equal(PromptKind.NothingPrinted, DiskPrompt.Read(printed).Kind);
+}
+
 public class FileStoreTests
 {
     private static byte[] Binary(string name, byte fill, int length = 100) =>
@@ -296,6 +330,67 @@ public class FileStoreTests
         Assert.Equal(9, Open(store, "DATA.BIN")!.Data[0]);
     }
 
+    private static DiskPrompt Asking(string text) => DiskPrompt.Read(text);
+
+    /// <summary>Pirates' two game disks, with ID.BIN holding 1 and 2, then a save disk.</summary>
+    private static FileStore PiratesWithSaveDisk(DskImage? saveDisk = null) => new(
+        [DiskBuilder.AmsdosData(("ID.BIN", Binary("ID.BIN", 1, 1)), ("PICK.BAS", Binary("PICK.BAS", 9))),
+         DiskBuilder.AmsdosData(("ID.BIN", Binary("ID.BIN", 2, 1)), ("TOWN.BAS", Binary("TOWN.BAS", 9))),
+         saveDisk ?? DskImage.BlankData("Save disk.dsk")],
+        saveDisk: 2);
+
+    [Fact]
+    public void A_prompt_the_player_answers_puts_in_the_disk_it_names()
+    {
+        var store = PiratesWithSaveDisk();
+        StoredFile? Check(string printed) => store.Open(AmsdosName.Parse("ID")!, afterInput: true, prompt: Asking(printed));
+
+        Assert.Equal(2, Check("INSERT GAME DISK SIDE 2 THEN PRESS THE TRIGGER")!.Data[0]);
+        Assert.Equal(2, Check("CITIES TAKE SUN SIGHT SAVE GAME")!.Data[0]);   // a menu pick, then a check: the disk stays in
+        Assert.Equal(1, store.CurrentDisk);
+
+        Assert.Null(Check("INSERT A FORMATTED DISK THEN.. PRESS THE TRIGGER"));   // blank: no ID.BIN, and no looking elsewhere
+        Assert.Equal(2, store.CurrentDisk);
+        Assert.True(store.SaveDiskIn);
+        Assert.Equal(1, Check("")!.Data[0]);   // a press, nothing printed: round to the next disk that has it
+        Assert.Equal(0, store.CurrentDisk);
+
+        Assert.Equal(2, Check("INSERT GAME DISK SIDE 2")!.Data[0]);
+        Assert.Equal(2, Check("INSERT GAME DISK SIDE 2")!.Data[0]);   // asked again: still the disk named, not the next
+        Assert.Equal(1, Check("INSERT GAME DISK (SIDE 1) THEN PRESS THE TRIGGER")!.Data[0]);
+        Open(store, "PICK.BAS");
+        Assert.Equal(1, store.Open(AmsdosName.Parse("ID")!, prompt: Asking("INSERT GAME DISK SIDE 2"))!.Data[0]);   // not answered yet
+    }
+
+    [Fact]
+    public void A_save_disk_with_an_identity_file_joins_the_round_and_its_files_come_first()
+    {
+        using var folder = new TempFolder();
+        var saveDisk = DiskBuilder.AmsdosData(("ID.BIN", Binary("ID.BIN", 3, 1)), ("SGAME1.BIN", Binary("SGAME1.BIN", 5)));
+        var store = new FileStore([.. PiratesWithSaveDisk(saveDisk).Disks], folder.Path, saveDisk: 2);
+        store.Save(0, "SGAME1", "BIN", Binary("SGAME1.BIN", 7));   // an older save, made without the save disk
+        StoredFile? Check(string printed) => store.Open(AmsdosName.Parse("ID")!, afterInput: true, prompt: Asking(printed));
+
+        Assert.Equal(3, Check("INSERT GAME SAVE DISK THEN.. PRESS THE TRIGGER")!.Data[0]);
+        Assert.Equal(5, Open(store, "SGAME1.BIN")!.Data[0]);   // the save disk's, not the older one
+        Assert.Equal(1, Check("")!.Data[0]);                   // no prompt seen: round to disk 1
+        Assert.Equal(7, Open(store, "SGAME1.BIN")!.Data[0]);   // with a game disk in, the older one
+        Assert.Equal(2, Check("")!.Data[0]);
+        Assert.Equal(3, Check("")!.Data[0]);
+        Assert.False(store.FollowPrompt(Asking("INSERT DISK 3")));   // disk 3 is the save disk, not a game disk
+    }
+
+    /// <summary>A game that draws its own prompt but prints other text mustn't be stuck on one disk.</summary>
+    [Fact]
+    public void A_check_repeated_after_menu_picks_moves_on_in_the_end()
+    {
+        var store = PiratesWithSaveDisk();
+        StoredFile? Check(string printed) => store.Open(AmsdosName.Parse("ID")!, afterInput: true, prompt: Asking(printed));
+        for (int i = 0; i < 4; i++) Assert.Equal(1, Check("LOADING")!.Data[0]);
+        Assert.Equal(2, Check("LOADING")!.Data[0]);
+        Assert.Equal(2, Check("LOADING")!.Data[0]);   // and the count starts again
+    }
+
     [Fact]
     public void A_header_s_length_cuts_the_data()
     {
@@ -403,15 +498,33 @@ public class AmsdosTrapsTests
             DiskBuilder.AmsdosData(("ID.BIN", DiskBuilder.WithHeader("ID.BIN", AmsdosHeader.TypeBinary, 0x5000, [1]))),
             DiskBuilder.AmsdosData(("ID.BIN", DiskBuilder.WithHeader("ID.BIN", AmsdosHeader.TypeBinary, 0x5000, [2])))]);
         var machine = Boot(store);
-        Type(machine, "MEMORY &4FFF:LOAD\"id\"\n");   // typed for the player: not a press
-        Assert.Equal(1, Peek(machine, 0x5000));
 
-        machine.Keyboard.Press(CPCRaku.Core.Input.CpcKey.Shift);   // "press the trigger"
-        machine.RunFrame();
-        machine.Keyboard.Release(CPCRaku.Core.Input.CpcKey.Shift);
-        Type(machine, "LOAD\"id\"\n");
-        Assert.Equal(2, Peek(machine, 0x5000));
+        // A game that draws its own "insert disk 2, press the trigger", so
+        // nothing goes through the firmware: called directly, with no BASIC
+        // "Ready" in between.
+        CallOpen(machine, AmsdosTraps.InOpen, "ID.BIN", 0x5000);
+        CallOpen(machine, AmsdosTraps.InClose, "", 0);
+        Assert.Equal(0, store.CurrentDisk);
+        var keyboard = machine.Keyboard;
+        keyboard.Press(CPCRaku.Core.Input.CpcKey.Shift);
+        keyboard.NotePresses();
+        keyboard.Release(CPCRaku.Core.Input.CpcKey.Shift);
+        CallOpen(machine, AmsdosTraps.InOpen, "ID.BIN", 0x5000);
         Assert.Equal(1, store.CurrentDisk);
+    }
+
+    [Fact]
+    public void A_key_press_after_other_text_keeps_the_disk_in()
+    {
+        var store = new FileStore([
+            DiskBuilder.AmsdosData(("ID.BIN", DiskBuilder.WithHeader("ID.BIN", AmsdosHeader.TypeBinary, 0x5000, [1]))),
+            DiskBuilder.AmsdosData(("ID.BIN", DiskBuilder.WithHeader("ID.BIN", AmsdosHeader.TypeBinary, 0x5000, [2])))]);
+        var machine = Boot(store);
+        Type(machine, "MEMORY &4FFF:LOAD\"id\"\n");
+        PressFire(machine);   // BASIC printed "Ready": not a disk prompt
+        Type(machine, "LOAD\"id\"\n");
+        Assert.Equal(1, Peek(machine, 0x5000));
+        Assert.Equal(0, store.CurrentDisk);
     }
 
     [Fact]
@@ -489,6 +602,69 @@ public class AmsdosTrapsTests
         Type(machine, "LOAD\"nope\"\n", 100);
         Assert.True(machine.Fdc.CommandsExecuted > diskCommands);   // AMSDOS read the directory itself
         Assert.True(machine.HasWaitedForKey);                       // and BASIC is back at Ready
+    }
+
+    private static void PressFire(CpcMachine machine)
+    {
+        machine.Keyboard.Press(CPCRaku.Core.Input.CpcKey.Shift);
+        machine.RunFrame();
+        machine.Keyboard.Release(CPCRaku.Core.Input.CpcKey.Shift);
+        machine.RunFrame();
+    }
+
+    private static FileStore WithSaveDisk(string? savesFolder = null) => new(
+        [DiskBuilder.AmsdosData(("ID.BIN", DiskBuilder.WithHeader("ID.BIN", AmsdosHeader.TypeBinary, 0x5000, [1]))),
+         DiskBuilder.AmsdosData(("ID.BIN", DiskBuilder.WithHeader("ID.BIN", AmsdosHeader.TypeBinary, 0x5000, [2]))),
+         DskImage.BlankData("Save disk.dsk")],
+        savesFolder, saveDisk: 2);
+
+    /// <summary>Pirates: "INSERT A FORMATTED DISK", then it checks ID.BIN and saves its own, holding 3.</summary>
+    [Fact]
+    public void A_save_disk_prompt_puts_in_the_save_disk_and_AMSDOS_writes_to_it()
+    {
+        using var folder = new TempFolder();
+        var store = WithSaveDisk(folder.Path);
+        var machine = Boot(store);
+        Type(machine, "MEMORY &4FFF:POKE &5000,0\n");
+
+        Type(machine, "PRINT\"INSERT A FORMATTED DISK\"\n");
+        PressFire(machine);
+        Type(machine, "LOAD\"ID\"\n", 150);
+        Assert.True(store.SaveDiskIn);
+        Assert.Same(store.Disks[2], machine.Fdc!.Drives[0].Disk);
+        Assert.Equal(0, Peek(machine, 0x5000));   // not on the blank disk, and not taken from a game disk
+
+        Type(machine, "POKE &5000,3:SAVE\"ID.BIN\",B,&5000,1\n", 250);
+        var onDisk = AmsdosDirectory.Read(store.Disks[2]).Files.Select(f => f.FullName);
+        Assert.Contains("ID.BIN", onDisk);
+        Assert.Empty(Directory.GetFiles(folder.Path));   // on the save disk, not kept as a file
+
+        Type(machine, "POKE &5000,0:LOAD\"ID\"\n");
+        Assert.Equal(3, Peek(machine, 0x5000));
+    }
+
+    [Fact]
+    public void A_game_disk_prompt_takes_the_save_disk_out_again()
+    {
+        var saveDisk = DiskBuilder.AmsdosData(("ID.BIN", DiskBuilder.WithHeader("ID.BIN", AmsdosHeader.TypeBinary, 0x5000, [3])));
+        var store = new FileStore([.. WithSaveDisk().Disks.SkipLast(1), saveDisk], saveDisk: 2);
+        var machine = Boot(store);
+        Type(machine, "MEMORY &4FFF\n");
+
+        Type(machine, "PRINT\"INSERT GAME SAVE DISK\"\n");
+        PressFire(machine);
+        Type(machine, "LOAD\"ID\"\n");
+        Assert.Equal(3, Peek(machine, 0x5000));
+
+        Type(machine, "PRINT\"INSERT GAME DISK SIDE 2\"\n");
+        PressFire(machine);
+        Type(machine, "LOAD\"ID\"\n");
+        Assert.Equal(2, Peek(machine, 0x5000));
+
+        Type(machine, "PRINT\"SAVE GAME\"\n");   // a menu, then a check that the disk is still in
+        PressFire(machine);
+        Type(machine, "LOAD\"ID\"\n");
+        Assert.Equal(2, Peek(machine, 0x5000));
     }
 
     [Fact]

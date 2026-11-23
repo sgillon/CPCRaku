@@ -28,6 +28,12 @@ In a playlist:
 The first disk starts in drive A. The saves folder is named after the
 first file given, without its extension.
 
+After the game's disks comes a **save disk**, a blank disk in AMSDOS's data
+format (`DskImage.BlankData`), for games that keep saved games on a disk of
+their own. It isn't listed with the others. Once written to, it's kept as
+`saves\<name>\disks\Save disk.dsk`, like any written disk (see "Sector
+writes"), and used from then on.
+
 ## The store
 
 `FileStore` reads each disk's AMSDOS directory and keeps every readable
@@ -42,9 +48,11 @@ loader that then reads sectors directly finds the disk it expects.
 
 `Open` looks for a file in this order:
 
-1. a file the game saved
+1. a file the game saved, unless the save disk is in and has the file
 2. a shared file, or one on the current disk
-3. one on another disk, which then becomes the current disk
+3. one on another disk, which then becomes the current disk. Not for a
+   disk-identity file when the save disk is in, or a prompt has just named
+   the disk: a blank save disk has no ID.BIN, and the game must see that
 
 The log says "Disk 2 (name) is now in drive A" when step 3 swaps disks.
 
@@ -56,24 +64,55 @@ at each step, as AMSDOS does.
 Some games check which disk is in the drive by reading a small file that
 differs between disks, and ask for the other disk if it's the wrong one.
 Pirates prints "INSERT GAME DISK SIDE 2 THEN PRESS TRIGGER", waits for
-fire, and reads ID.BIN, which holds 1 on side 1 and 2 on side 2. Two rules
-stand in for the player turning the disk over:
+fire, and reads ID.BIN, which holds 1 on side 1 and 2 on side 2. Its save
+disk has an ID.BIN holding 3.
 
+The traps keep the text the game prints through TXT OUTPUT (&BB5A, which
+BASIC's `PRINT` uses) since the last file opened. They also count the
+player's presses (`Keyboard.PlayerPresses`, frames with a new key or fire;
+keys typed by autostart don't count). `DiskPrompt.Read` looks for the last
+"insert", "turn", "flip" or "place" in the text, and for what follows:
+
+| Printed | Disk put in |
+|---|---|
+| "save disk", "saved game disk", "blank", "formatted" | the save disk |
+| "side 2", "disk 2", "side B" | game disk 2 |
+| none of these | none named |
+
+Bit 7 is ignored (Pirates marks the ends of its lines with it), and so are
+control codes. Then, when a file is opened:
+
+- **A prompt the player answered** (a press since the last file opened)
+  puts in the disk it names, before the file is looked for. This applies
+  to opening a file for writing too, so a game that asks for its save disk
+  and then saves without checking it saves to the save disk.
 - **The disk-identity rule.** A disk-identity file is on several disks,
   different on each, and no more than a record (128 bytes) long. If one is
-  opened after the player has pressed a key or fire since the last file
-  call, it comes from the next disk that has it. Keys typed by autostart
-  don't count. `Keyboard.PlayerPresses` counts frames with a new press.
+  opened after a press, with a prompt that names no disk or with nothing
+  printed (a game that draws its own text), it comes from the next disk
+  that has it.
 - **The repeated-open rule.** If the same disk-specific file is opened
   twice in a row, the second open moves on to the next disk that has it.
   Opening any other file in between resets this. It catches a disk check
   the first rule guessed wrong, or one with no prompt.
+- **Menus.** If the game printed text that isn't a prompt, such as Pirates'
+  town menu before it checks that side 2 is still in, neither of the last
+  two rules applies. If the same file is checked that way after a press
+  four times running, the disk moves on anyway, in case a game draws its
+  own prompt but prints other text.
 
 Shared files never swap. Of the example disks, only Pirates' ID.BIN is a
 disk-identity file.
 
-Not handled yet: Pirates' save disk, whose ID.BIN holds 3. Saved files
-come first, so a saved ID.BIN would hide the game disks' copies.
+Pirates' saves, as these rules play them:
+- In town, "SAVE GAME" checks ID.BIN with no prompt, so side 2 stays in.
+- "INITIALISE DISK" asks for "A FORMATTED DISK", so the save disk goes in.
+  It's blank, so AMSDOS finds no ID.BIN, and Pirates writes one holding 3,
+  then FAME.
+- Picking a slot checks ID.BIN again, finds 3, and saves SGAME*n* and
+  SLDAT*n*. Then "INSERT GAME DISK SIDE 2" puts side 2 back.
+- "CONTINUE A SAVED GAME" asks for "GAME SAVE DISK", and the hall of fame
+  asks for "YOUR GAME SAVE DISK".
 
 ### Not yet done
 
@@ -127,8 +166,13 @@ CAS CATALOG always goes to AMSDOS, which reads the real directory.
 
 ### Writing
 
-CAS OUT OPEN puts a made-up header where AMSDOS keeps the header of the
-file being written, its workspace + &9F (&A79F), and returns its address
+With the save disk in, CAS OUT OPEN goes to AMSDOS, which writes the file
+to the save disk through the emulated drive. That takes as long as it does
+on a real CPC, a second or two, but the save disk is then an ordinary disk.
+`|ERA` and `CAT` work on it, and it opens in other emulators.
+
+Otherwise, CAS OUT OPEN puts a made-up header where AMSDOS keeps the header
+of the file being written, its workspace + &9F (&A79F), and returns its address
 in HL. BASIC fills in the type and addresses there. The buffer at DE is
 left alone, as for reading. OUT CHAR and OUT DIRECT collect the bytes, and
 OUT CLOSE writes the file:
