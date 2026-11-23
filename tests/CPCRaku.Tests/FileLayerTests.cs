@@ -350,6 +350,52 @@ public class AmsdosTrapsTests
         Assert.True(machine.Files!.CallsAnswered > 0);
     }
 
+    /// <summary>Calls a jumpblock entry as a game would: name at &amp;4000, 2K buffer at <paramref name="buffer"/>.</summary>
+    private static void CallOpen(CpcMachine machine, ushort entry, string name, ushort buffer)
+    {
+        var (cpu, memory) = (machine.Cpu, machine.Memory);
+        for (int i = 0; i < name.Length; i++) memory.Write((ushort)(0x4000 + i), (byte)name[i]);
+        cpu.SP -= 2;
+        memory.Write(cpu.SP, 0x34);
+        memory.Write((ushort)(cpu.SP + 1), 0x12);
+        (cpu.H, cpu.L, cpu.B, cpu.D, cpu.E) = (0x40, 0x00, (byte)name.Length, (byte)(buffer >> 8), (byte)buffer);
+        cpu.PC = entry;
+        Assert.True(machine.Files!.TryHandle());
+        Assert.Equal(0x1234, cpu.PC);
+    }
+
+    [Fact]
+    public void Opening_a_file_leaves_the_buffer_alone_and_puts_the_header_where_AMSDOS_does()
+    {
+        // Pirates opens SHIPS.SPR with its BASIC variables as the "buffer", then reads it whole.
+        var store = new FileStore([DiskBuilder.AmsdosData(("SHIPS.SPR", DiskBuilder.WithHeader("SHIPS.SPR", AmsdosHeader.TypeBinary, 0x0D01, DiskBuilder.Filled(300, 0x5A))))]);
+        var machine = Boot(store);
+        var memory = machine.Memory;
+        for (int i = 0; i < 0x800; i++) memory.Write((ushort)(0x5000 + i), 0xEE);
+
+        CallOpen(machine, AmsdosTraps.InOpen, "SHIPS.SPR", 0x5000);
+
+        Assert.All(Enumerable.Range(0x5000, 0x800), a => Assert.Equal(0xEE, memory.Read((ushort)a)));
+        int hl = machine.Cpu.H << 8 | machine.Cpu.L;
+        Assert.Equal(0xA755, hl);   // AMSDOS's workspace (&A700) + &55, as the real AMSDOS returns
+        Assert.Equal((byte)'S', memory.Read((ushort)(hl + 1)));
+        Assert.Equal(AmsdosHeader.TypeBinary, memory.Read((ushort)(hl + AmsdosHeader.Type)));
+        Assert.Equal(0x0D01, machine.Cpu.D << 8 | machine.Cpu.E);   // the load address
+    }
+
+    [Fact]
+    public void Opening_a_file_to_write_leaves_the_buffer_alone()
+    {
+        var machine = Boot(new FileStore([DiskBuilder.AmsdosData()]));
+        var memory = machine.Memory;
+        for (int i = 0; i < 0x800; i++) memory.Write((ushort)(0x5000 + i), 0xEE);
+
+        CallOpen(machine, AmsdosTraps.OutOpen, "SAVED.BIN", 0x5000);
+
+        Assert.All(Enumerable.Range(0x5000, 0x800), a => Assert.Equal(0xEE, memory.Read((ushort)a)));
+        Assert.Equal(0xA79F, machine.Cpu.H << 8 | machine.Cpu.L);   // &A700 + &9F, as the real AMSDOS returns
+    }
+
     [Fact]
     public void A_key_press_before_a_disk_identity_check_changes_disk()
     {

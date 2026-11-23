@@ -112,18 +112,25 @@ AMSDOS when:
 - the name has wildcards or bad characters
 - no disk has the file, so AMSDOS looks and reports "not found" itself
 
-Otherwise it copies the header's first &45 bytes into the 2K buffer at DE.
-A file with no header (ASCII) gets a made-up one of type &16. The call
-returns HL = the header, DE = the load address, BC = the length, and
-A = the type. IN CHAR, IN DIRECT, TEST EOF, RETURN, IN CLOSE and IN ABANDON
+Otherwise it copies the header's first &45 bytes to where AMSDOS keeps
+the header of the file being read: its workspace + &55 (&A755). A file
+with no header (ASCII) gets a made-up one of type &16. The call returns
+HL = the header, DE = the load address, BC = the length, and A = the type.
+
+The 2K buffer at DE is left alone. AMSDOS only fills it when characters
+are read, so a game that reads files whole can pass any address for it.
+Pirates passes the screen, and its BASIC variables, so writing the header
+there garbled the screen and crashed the game. IN CHAR, IN DIRECT, TEST EOF, RETURN, IN CLOSE and IN ABANDON
 then work on that file. Calls on a file AMSDOS opened itself go to AMSDOS.
 
 CAS CATALOG always goes to AMSDOS, which reads the real directory.
 
 ### Writing
 
-CAS OUT OPEN puts a made-up header in the buffer at DE, where BASIC fills
-in the type and addresses. OUT CHAR and OUT DIRECT collect the bytes, and
+CAS OUT OPEN puts a made-up header where AMSDOS keeps the header of the
+file being written, its workspace + &9F (&A79F), and returns its address
+in HL. BASIC fills in the type and addresses there. The buffer at DE is
+left alone, as for reading. OUT CHAR and OUT DIRECT collect the bytes, and
 OUT CLOSE writes the file:
 
 - BASIC and binary files get a 128-byte header: type, load and entry

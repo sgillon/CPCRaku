@@ -28,6 +28,8 @@ public sealed class AmsdosTraps
     private const byte FarCall = 0xDF;                  // RST 3
     private const int AmsdosRom = 7;
     private const ushort WorkspacePointer = 0xBE7D;     // AMSDOS's workspace (normally &A700): drive, then user
+    private const int InHeaderOffset = 0x55;            // where AMSDOS keeps the header of the file being read
+    private const int OutHeaderOffset = 0x9F;           // and of the file being written
     private const byte Success = Z80Cpu.FLAG_C;         // Carry true, Zero false
     private const byte Failure = 0;                     // Carry false, Zero false
 
@@ -136,13 +138,33 @@ public sealed class AmsdosTraps
         return memory.Read((ushort)(far + 2)) == AmsdosRom;
     }
 
-    /// <summary>AMSDOS's current drive (0 is A) and user number, from its workspace.</summary>
-    private (int Drive, int User) Defaults()
+    /// <summary>AMSDOS's workspace, if the pointer to it looks right.</summary>
+    private ushort? Workspace()
     {
         var memory = _machine.Memory;
         ushort workspace = (ushort)(memory.Read(WorkspacePointer) | memory.Read(WorkspacePointer + 1) << 8);
-        if (workspace is < 0x8000 or > 0xBF00) return (0, 0);
+        return workspace is < 0x8000 or > 0xBF00 ? null : workspace;
+    }
+
+    /// <summary>AMSDOS's current drive (0 is A) and user number, from its workspace.</summary>
+    private (int Drive, int User) Defaults()
+    {
+        if (Workspace() is not { } workspace) return (0, 0);
+        var memory = _machine.Memory;
         return (memory.Read(workspace) & 1, memory.Read((ushort)(workspace + 1)) & 15);
+    }
+
+    /// <summary>
+    /// Puts a header where AMSDOS keeps it, in its workspace, and returns the
+    /// address. Not in the caller's 2K buffer: AMSDOS only fills that when
+    /// characters are read, and games that load whole files pass any address
+    /// for it (Pirates passes the screen, or its BASIC variables).
+    /// </summary>
+    private ushort PutHeader(byte[] header, int offset, ushort buffer)
+    {
+        ushort address = Workspace() is { } workspace ? (ushort)(workspace + offset) : buffer;
+        for (int i = 0; i < AmsdosHeader.MemorySize; i++) _machine.Memory.Write((ushort)(address + i), header[i]);
+        return address;
     }
 
     /// <summary>The name at HL, B characters long, if it's one the store should answer.</summary>
@@ -170,10 +192,9 @@ public sealed class AmsdosTraps
         byte[] header = file.HasHeader
             ? file.Contents[..AmsdosHeader.Size]
             : AmsdosHeader.Fake(file.User, file.Name, file.Extension, buffer);
-        for (int i = 0; i < AmsdosHeader.MemorySize; i++) _machine.Memory.Write((ushort)(buffer + i), header[i]);
         _in = new InStream(file, header);
 
-        cpu.HL = buffer;
+        cpu.HL = PutHeader(header, InHeaderOffset, buffer);
         cpu.DE = (ushort)AmsdosHeader.Word(header, AmsdosHeader.LoadAddress);
         cpu.BC = (ushort)AmsdosHeader.Word(header, AmsdosHeader.LogicalLength);
         cpu.A = header[AmsdosHeader.Type];
@@ -248,10 +269,10 @@ public sealed class AmsdosTraps
         // The header the caller may fill in (type, addresses) before writing.
         ushort buffer = cpu.DE;
         var header = AmsdosHeader.Fake(user, name.Name, name.Extension ?? "", buffer);
-        for (int i = 0; i < AmsdosHeader.MemorySize; i++) _machine.Memory.Write((ushort)(buffer + i), header[i]);
-        _out = new OutStream(user, name, buffer);
+        ushort address = PutHeader(header, OutHeaderOffset, buffer);
+        _out = new OutStream(user, name, address);
 
-        cpu.HL = buffer;
+        cpu.HL = address;
         cpu.F = Success;
         return true;
     }

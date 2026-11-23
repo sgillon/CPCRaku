@@ -225,7 +225,7 @@ files, the repeated-open rule), the AMSDOS traps, `.m3u` playlists with
   and Rolling Thunder's title palette. Both now match WinAPE.
 - Done: in headless runs, all 23 titles reach their own screens. Loads are
   near-instant: Ghostbusters starts at frame 123 rather than 208.
-- Done: 221 tests, including the store's rules, the traps in a running
+- Done: 223 tests, including the store's rules, the traps in a running
   machine (load, `RUN` of ASCII and protected BASIC, save and reload, a
   missing file, a disk check after a key press), saving written disks,
   playlists and zips, and the `HALT` fix.
@@ -250,10 +250,14 @@ files, the repeated-open rule), the AMSDOS traps, `.m3u` playlists with
   change.
 - To check by hand: saving and reloading in Laser Squad and Lords of
   Midnight in the window.
-- Open: Pirates. In the window the side 2 prompt came back twice, and the
-  game froze after the third press. Headless checks show the identity rule
-  working on the save-disk path, so the next step is a `--log-files` run of
-  the real thing.
+- Done: Pirates' freeze after side 2. The open trap wrote the file's
+  header into the caller's 2K buffer. Pirates passes the screen (&C000) or
+  its BASIC variables (&0985) as that buffer, because it reads files whole,
+  so the screen was garbled and BASIC crashed after SHIPS.SPR. The header
+  now goes where AMSDOS keeps it, in its workspace (&A755 for reading,
+  &A79F for writing), and the buffer is left alone. In a headless run
+  (with the opening duel patched out of PICK.BAS in memory) the game now
+  loads TOWN.BAS from side 2 and reaches Port Royale.
 - Open: Pirates' save disk holds an ID.BIN of 3. A saved file comes before
   the disks', so once saved it would hide both game disks' ID.BIN.
 - Not done (later, if games need them): swapping disks by sector ID for
