@@ -279,14 +279,14 @@ to a game.
   self-documenting template, `--files` (each file's checksum, for
   `[Match]`) and `--profile=FILE|none` go with it. See
   [profiles.md](developer/profiles.md).
-- Done: disk changes for games with their own disk code. The Pawn reads
-  side 2 (sectors &71 to &79) itself, and draws its "insert side 2"
-  prompt itself, so neither the traps nor `[Prompts]` saw anything. The
-  disk controller now asks the disk choosers before each sector read or
-  write, saying whether it's a directory read. With `next disk on any
-  press`, a press and then a directory read puts in the next disk. In a
-  headless run, The Pawn changed to side 2 on one key, played on, and
-  saved and restored a game through `saves\`.
+- Done: checked by hand. Disk changes for games with their own disk code.
+  The Pawn reads side 2 (sectors &71 to &79) itself, and draws its "insert
+  side 2" prompt itself, so neither the traps nor `[Prompts]` saw anything.
+  The disk controller now asks the disk choosers before each sector read
+  or write, saying whether it's a directory read. With `next disk on any
+  press`, a press and then a directory read puts in the next disk. The
+  Pawn's profile (shipped) changes to side 2 on one key, and the game
+  saves and restores through `saves\`.
 - Not done (later, if games need them): swapping disks by sector ID for
   loaders that bypass AMSDOS, and disk hotkeys.
 
