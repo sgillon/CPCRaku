@@ -35,6 +35,7 @@ public sealed class FileStore
     private readonly Dictionary<FileKey, Entry> _files = [];
     private readonly Dictionary<FileKey, StoredFile> _saves = [];
     private FileKey? _lastOpened;
+    private readonly long[] _indexedWrites;
     private int _currentDisk;
 
     private readonly record struct FileKey(int User, string Name, string Extension);
@@ -65,25 +66,57 @@ public sealed class FileStore
     {
         Disks = disks;
         SavesFolder = savesFolder;
+        _indexedWrites = new long[disks.Count];
+        for (int d = 0; d < disks.Count; d++) Index(d);
+        Classify();
+        LoadSaves();
+    }
 
-        for (int d = 0; d < disks.Count; d++)
+    /// <summary>Adds disk <paramref name="d"/>'s readable files.</summary>
+    private void Index(int d)
+    {
+        var disk = Disks[d];
+        _indexedWrites[d] = disk.Writes;
+        var directory = AmsdosDirectory.Read(disk);
+        foreach (var file in directory.Files)
         {
-            var directory = AmsdosDirectory.Read(disks[d]);
-            foreach (var file in directory.Files)
-            {
-                if (directory.ReadContents(disks[d], file) is not { } contents) continue;
-                var key = new FileKey(file.User, file.Name, file.Extension);
-                if (!_files.TryGetValue(key, out var entry)) _files[key] = entry = new Entry();
-                entry.Copies.Add(new StoredFile(file.User, file.Name, file.Extension, contents, d));
-            }
+            if (directory.ReadContents(disk, file) is not { } contents) continue;
+            var key = new FileKey(file.User, file.Name, file.Extension);
+            if (!_files.TryGetValue(key, out var entry)) _files[key] = entry = new Entry();
+            entry.Copies.Add(new StoredFile(file.User, file.Name, file.Extension, contents, d));
+            entry.Copies.Sort((a, b) => a.Disk.CompareTo(b.Disk));
         }
+    }
+
+    private void Classify()
+    {
         foreach (var entry in _files.Values)
         {
             entry.Shared = entry.Copies.Count > 1 && entry.Copies.All(c => c.Contents.AsSpan().SequenceEqual(entry.Copies[0].Contents));
             entry.Identity = entry.Copies.Count > 1 && !entry.Shared && entry.Copies.All(c => c.Data.Length <= IdentityMaxLength);
         }
+    }
 
-        LoadSaves();
+    /// <summary>
+    /// Reads again any disk the software has written sectors to (with its own
+    /// disk code, or through AMSDOS when a call wasn't trapped), so the store
+    /// holds what's on it now.
+    /// </summary>
+    private void RefreshWrittenDisks()
+    {
+        bool changed = false;
+        for (int d = 0; d < Disks.Count; d++)
+        {
+            if (Disks[d].Writes == _indexedWrites[d]) continue;
+            foreach (var (key, entry) in _files.ToList())
+            {
+                entry.Copies.RemoveAll(c => c.Disk == d);
+                if (entry.Copies.Count == 0) _files.Remove(key);
+            }
+            Index(d);
+            changed = true;
+        }
+        if (changed) Classify();
     }
 
     public IReadOnlyList<DskImage> Disks { get; }
@@ -147,6 +180,7 @@ public sealed class FileStore
     public StoredFile? Open(AmsdosName name, int defaultUser = 0, bool afterInput = false)
     {
         int user = name.User ?? defaultUser;
+        RefreshWrittenDisks();
         var found = Find(user, name, afterInput);
         _lastOpened = found is null ? null : new FileKey(found.User, found.Name, found.Extension);
         return found;

@@ -89,11 +89,87 @@ public sealed class DskImage
             ? _tracks[cylinder, side]
             : DskTrack.Unformatted(cylinder, side);
 
-    /// <summary>Replaces a track (when the controller formats it), growing the image if needed.</summary>
+    /// <summary>
+    /// Counts the changes made since the image was loaded: sectors written and
+    /// tracks formatted. A change of count means the image needs saving.
+    /// </summary>
+    public long Writes { get; private set; }
+
+    /// <summary>Records that a sector has been written (the controller calls this).</summary>
+    public void NoteWrite() => Writes++;
+
+    /// <summary>Replaces a track (when the controller formats it). A track beyond the image's end isn't kept.</summary>
     public void SetTrack(int cylinder, int side, DskTrack track)
     {
-        if (cylinder < Cylinders && side < Sides) _tracks[cylinder, side] = track;
-        // Formatting beyond the image's end (rare) isn't kept; v0.4's saves revisit writing.
+        if (cylinder >= Cylinders || side >= Sides) return;
+        _tracks[cylinder, side] = track;
+        Writes++;
+    }
+
+    /// <summary>
+    /// The image as an extended DSK file, whatever format it was loaded from,
+    /// so that everything it holds (odd sizes, error flags, weak sectors) is kept.
+    /// </summary>
+    public byte[] ToBytes()
+    {
+        using var output = new MemoryStream();
+        var header = new byte[HeaderSize];
+        Encoding.ASCII.GetBytes("EXTENDED CPC DSK File\r\nDisk-Info\r\n").CopyTo(header, 0);
+        Encoding.ASCII.GetBytes("CPCRaku".PadRight(14, '\0')).CopyTo(header, 0x22);
+        header[0x30] = (byte)Cylinders;
+        header[0x31] = (byte)Sides;
+
+        var trackBlocks = new List<byte[]>();
+        for (int cylinder = 0; cylinder < Cylinders; cylinder++)
+        {
+            for (int side = 0; side < Sides; side++)
+            {
+                var block = TrackBytes(_tracks[cylinder, side]);
+                header[0x34 + cylinder * Sides + side] = (byte)(block.Length >> 8);
+                trackBlocks.Add(block);
+            }
+        }
+        output.Write(header);
+        foreach (var block in trackBlocks) output.Write(block);
+        return output.ToArray();
+    }
+
+    /// <summary>A track's Track-Info block and data, a multiple of 256 bytes long; empty if unformatted.</summary>
+    private static byte[] TrackBytes(DskTrack track)
+    {
+        if (track.Sectors.Count == 0) return [];
+        int maxSectors = (HeaderSize - SectorInfoOffset) / 8;
+        var sectors = track.Sectors.Take(maxSectors).ToList();
+        int dataLength = sectors.Sum(s => s.Copies.Sum(c => c.Length));
+        var block = new byte[HeaderSize + (dataLength + 0xFF & ~0xFF)];
+        Encoding.ASCII.GetBytes("Track-Info\r\n").CopyTo(block, 0);
+        block[0x10] = (byte)track.Cylinder;
+        block[0x11] = (byte)track.Side;
+        block[0x14] = sectors[0].N;
+        block[0x15] = (byte)sectors.Count;
+        block[0x16] = track.Gap3;
+        block[0x17] = track.Filler;
+        int dataOffset = HeaderSize;
+        for (int i = 0; i < sectors.Count; i++)
+        {
+            var sector = sectors[i];
+            int info = SectorInfoOffset + i * 8;
+            int stored = sector.Copies.Sum(c => c.Length);
+            block[info] = sector.C;
+            block[info + 1] = sector.H;
+            block[info + 2] = sector.R;
+            block[info + 3] = sector.N;
+            block[info + 4] = sector.St1;
+            block[info + 5] = sector.St2;
+            block[info + 6] = (byte)stored;
+            block[info + 7] = (byte)(stored >> 8);
+            foreach (var copy in sector.Copies)
+            {
+                copy.CopyTo(block, dataOffset);
+                dataOffset += copy.Length;
+            }
+        }
+        return block;
     }
 
     public static DskImage Load(string path) => Parse(File.ReadAllBytes(path), Path.GetFileName(path));

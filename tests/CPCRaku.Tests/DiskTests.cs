@@ -52,6 +52,34 @@ public class DskImageTests
     }
 
     [Fact]
+    public void Saves_as_extended_DSK_keeping_everything()
+    {
+        var bytes = DiskBuilder.Extended(3, 2, (c, s) => (c, s) switch
+        {
+            (0, 0) => [new TestSector(0, 0, 0x41, 2, DiskBuilder.Filled(512, 1)),
+                       new TestSector(0, 0, 0x42, 3, DiskBuilder.Filled(1024, 2), St1: 0x20, St2: 0x20),
+                       new TestSector(0xFF, 7, 0x01, 1, DiskBuilder.Filled(256, 3), St2: 0x40)],
+            (1, 1) => [new TestSector(1, 1, 0xC1, 2, [.. DiskBuilder.Filled(512, 0xAA), .. DiskBuilder.Filled(512, 0x55)])],
+            _ => null,
+        });
+        var original = DskImage.Parse(bytes, "ext.dsk");
+        var copy = DskImage.Parse(original.ToBytes(), "copy.dsk");
+        Assert.Equal(Describe(original), Describe(copy));
+        Assert.Equal("CPCRaku", copy.Creator);
+
+        var standard = DiskBuilder.AmsdosData(("GAME.BIN", DiskBuilder.Filled(3000, 7)));
+        Assert.Equal(Describe(standard), Describe(DskImage.Parse(standard.ToBytes(), "copy.dsk")));
+    }
+
+    /// <summary>Every track, sector ID, flag and data copy, as text.</summary>
+    private static string Describe(DskImage disk) => string.Join('\n',
+        from c in Enumerable.Range(0, disk.Cylinders)
+        from s in Enumerable.Range(0, disk.Sides)
+        let track = disk.Track(c, s)
+        select $"{c}/{s} gap {track.Gap3} fill {track.Filler}: " + string.Join(" ", track.Sectors.Select(x =>
+            $"{x} {x.St1:X2}{x.St2:X2} " + string.Join("+", x.Copies.Select(Convert.ToHexString)))));
+
+    [Fact]
     public void Rejects_files_that_are_not_disk_images()
     {
         Assert.Throws<InvalidDataException>(() => DskImage.Parse(new byte[0x200], "zeros.dsk"));
@@ -303,6 +331,7 @@ public class Fdc765Tests
         while ((_fdc.ReadStatus() & 0xE0) == 0xA0) _fdc.WriteData((byte)written++);
         Assert.Equal(512, written);
         Assert.Equal(new byte[] { 0x40, 0x80, 0x00, 1, 0, 1, 2 }, Result());
+        Assert.Equal(1, _fdc.Drives[0].Disk!.Writes);   // so the front end saves the disk
 
         var (data, _) = ReadData(0xC2, 0xC2);
         Assert.Equal(Enumerable.Range(0, 512).Select(i => (byte)i), data);

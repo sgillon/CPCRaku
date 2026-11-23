@@ -35,6 +35,8 @@ internal static unsafe class Program
           --run=FILE|cpm|none   What to start: a file on the disk, CP/M, or
                                 nothing (just boot). Chosen automatically if
                                 left out.
+          --log-files           Print each file the software opens or saves,
+                                and each disk change.
           --traps=off           Load files through the emulated disk drive
                                 only, as a real CPC would (slower).
           --display=N           Window scale, 1 to 3 (default 1).
@@ -49,7 +51,8 @@ internal static unsafe class Program
         starting #CPCRAKU: give settings, such as #CPCRAKU:run=PIRATES.BIN or
         #CPCRAKU:model=6128; the command line wins. Files the software saves
         go in the saves folder next to CPCRaku, in a folder named after the
-        image or playlist.
+        image or playlist. A disk the software writes sectors to is kept there
+        too (in "disks") and used instead of the original next time.
 
         Keys are mapped by character: what a key types on the PC, it types on
         the CPC. The keypad is the CPC's F0 to F9; Alt or End is COPY; Delete is
@@ -68,7 +71,7 @@ internal static unsafe class Program
     private static int Main(string[] args)
     {
         WindowsConsole.Attach();
-        bool sdlTest = false, about = false, headless = false, traps = true, modelGiven = false;
+        bool sdlTest = false, about = false, headless = false, traps = true, modelGiven = false, logFiles = false;
         int scale = 1;
         long frames = -1, typeAt = DefaultTypeAt;
         var model = CpcModel.Cpc6128;
@@ -90,6 +93,7 @@ internal static unsafe class Program
             else if (TryValue(arg, "--type=", out var text)) typeText = Unescape(text);
             else if (TryValue(arg, "--type-at=", out var at) && long.TryParse(at, out typeAt) && typeAt >= 0) { }
             else if (TryValue(arg, "--traps=", out var t) && t is "on" or "off") traps = t == "on";
+            else if (arg == "--log-files") logFiles = true;
             else if (!arg.StartsWith('-')) mediaPaths.Add(arg);
             else return Fail($"Unrecognised option: {arg}\n\n{Usage}");
         }
@@ -100,11 +104,16 @@ internal static unsafe class Program
 
         MediaSet? media = null;
         AutoStarter? autoStart = null;
+        DiskSaves? diskSaves = null;
+        string? savesFolder = null;
         if (mediaPaths.Count > 0)
         {
             try
             {
                 media = MediaLoader.Load(mediaPaths);
+                savesFolder = Path.Combine(AppContext.BaseDirectory, "saves", media.Name);
+                diskSaves = new DiskSaves(Path.Combine(savesFolder, "disks")) { Log = Console.WriteLine };
+                media = media with { Disks = diskSaves.Restore(media.Disks) };
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
             {
@@ -147,9 +156,15 @@ internal static unsafe class Program
             machine = new CpcMachine(model, roms);
             if (media is not null && traps)
             {
-                var store = new FileStore(media.Disks.Select(d => d.Disk).ToList(),
-                    Path.Combine(AppContext.BaseDirectory, "saves", media.Name)) { Log = Console.WriteLine };
-                machine.UseFiles(store).Warn = Console.Error.WriteLine;
+                var store = new FileStore(media.Disks.Select(d => d.Disk).ToList(), savesFolder) { Log = Console.WriteLine };
+                var files = machine.UseFiles(store);
+                files.Warn = Console.Error.WriteLine;
+                if (logFiles)
+                {
+                    var logged = machine;
+                    files.Trace = line => Console.WriteLine($"[frame {logged.Frame}] {line}");
+                    store.Log = line => Console.WriteLine($"[frame {logged.Frame}] {line}");
+                }
             }
             else if (media is not null) machine.InsertDisk(0, media.Disks[0].Disk);
         }
@@ -158,8 +173,12 @@ internal static unsafe class Program
             return Fail(ex.Message);
         }
 
-        if (headless) return HeadlessMode.Run(machine, autoStart, frames < 0 ? 250 : frames, screenshotPath, wavPath, typeText, typeAt);
-        return RunWindow(machine, autoStart, scale, Math.Max(frames, 0), screenshotPath, typeText, typeAt);
+        if (diskSaves is not null) machine.FrameCompleted = () => diskSaves.Update(machine.Fdc?.CommandsExecuted ?? 0);
+        int result = headless
+            ? HeadlessMode.Run(machine, autoStart, frames < 0 ? 250 : frames, screenshotPath, wavPath, typeText, typeAt)
+            : RunWindow(machine, autoStart, scale, Math.Max(frames, 0), screenshotPath, typeText, typeAt);
+        diskSaves?.Save();   // anything written in the last second
+        return result;
     }
 
     /// <summary>When --type starts, unless --type-at says otherwise: after the machine has booted.</summary>

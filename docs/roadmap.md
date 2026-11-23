@@ -225,10 +225,10 @@ files, the repeated-open rule), the AMSDOS traps, `.m3u` playlists with
   and Rolling Thunder's title palette. Both now match WinAPE.
 - Done: in headless runs, all 23 titles reach their own screens. Loads are
   near-instant: Ghostbusters starts at frame 123 rather than 208.
-- Done: 216 tests, including the store's rules, the traps in a running
+- Done: 221 tests, including the store's rules, the traps in a running
   machine (load, `RUN` of ASCII and protected BASIC, save and reload, a
-  missing file, a disk check after a key press), playlists and zips, and
-  the `HALT` fix.
+  missing file, a disk check after a key press), saving written disks,
+  playlists and zips, and the `HALT` fix.
 - Done: checked by hand. Gauntlet's levels load instantly. Killed Until
   Dead moves past its story screen on fire and changes disk by itself.
   Elite saves to `saves\` and loads back.
@@ -238,14 +238,26 @@ files, the repeated-open rule), the AMSDOS traps, `.m3u` playlists with
   opened just after the player pressed something, comes from the next disk.
 - Done: the gamepad's A button is fire 2. A one-button joystick's button is
   wired there, and Pirates and Killed Until Dead read only fire 2.
-- To check by hand: Pirates' disk change on one press; saving and reloading
-  in Laser Squad and Lords of Midnight.
-- Open: Pirates' screen goes wrong soon after changing to side 2. Not yet
-  reproduced.
+- Done: sector writes are kept. Laser Squad and The Lords of Midnight save
+  by writing sectors with their own disk code, so nothing reached
+  `saves\`. A written disk is now saved whole in `saves\<name>\disks\` and
+  used in place of the original from then on. In a headless run, Lords of
+  Midnight saved game 05 and loaded it back in a new run.
+- Note: Lords of Midnight asks for a two-digit game number (00 to 19) and
+  waits for the second digit, which looked like a freeze. Its yes key is G
+  and its no key is J.
+- Done: `--log-files` prints each file opened or saved, and each disk
+  change.
+- To check by hand: saving and reloading in Laser Squad and Lords of
+  Midnight in the window.
+- Open: Pirates. In the window the side 2 prompt came back twice, and the
+  game froze after the third press. Headless checks show the identity rule
+  working on the save-disk path, so the next step is a `--log-files` run of
+  the real thing.
 - Open: Pirates' save disk holds an ID.BIN of 3. A saved file comes before
   the disks', so once saved it would hide both game disks' ID.BIN.
 - Not done (later, if games need them): swapping disks by sector ID for
-  loaders that bypass AMSDOS, disk hotkeys, and keeping sector writes.
+  loaders that bypass AMSDOS, and disk hotkeys.
 
 ## v0.5: tape and the 464
 

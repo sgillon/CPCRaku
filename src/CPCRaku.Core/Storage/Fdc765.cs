@@ -352,6 +352,7 @@ public sealed class Fdc765
                 return;
             case Op.WriteData or Op.WriteDeleted:
                 WriteSector(_sector!);
+                Drive.Disk?.NoteWrite();
                 break;
             case Op.ScanEqual or Op.ScanLowOrEqual or Op.ScanHighOrEqual:
                 if (Scan(_sector!)) return;

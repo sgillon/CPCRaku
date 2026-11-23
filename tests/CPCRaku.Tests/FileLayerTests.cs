@@ -279,6 +279,23 @@ public class FileStoreTests
         Assert.Single(later.SavedFiles);
     }
 
+    /// <summary>Software that writes sectors itself, then loads the file through AMSDOS.</summary>
+    [Fact]
+    public void A_disk_written_to_is_read_again()
+    {
+        var disk = DiskBuilder.AmsdosData(("DATA.BIN", Binary("DATA.BIN", 1, 300)));
+        var store = new FileStore([disk]);
+        Assert.Equal(1, Open(store, "DATA.BIN")!.Data[0]);
+
+        var sector = disk.Track(0, 0).Sectors.Single(s => s.R == 0xC5);   // block 2, where the file starts
+        var data = sector.Copies[0].ToArray();
+        data[AmsdosHeader.Size] = 9;   // the first byte after the header
+        sector.Copies = [data];
+        disk.NoteWrite();
+
+        Assert.Equal(9, Open(store, "DATA.BIN")!.Data[0]);
+    }
+
     [Fact]
     public void A_header_s_length_cuts_the_data()
     {
@@ -436,6 +453,57 @@ public class AmsdosTrapsTests
         machine.Memory.Write(AmsdosTraps.InClose, 0xC9);   // a program's own RET in the jumpblock
         Assert.False(machine.Files!.TryHandle());
     }
+}
+
+public class DiskSavesTests
+{
+    private static LoadedDisk Disk(string name) => new(DiskBuilder.AmsdosData(("GAME.BIN", DiskBuilder.Filled(100, 1))), name);
+
+    private static void Write(DskImage disk, byte value)
+    {
+        var sector = disk.Track(5, 0).Sectors[0];
+        sector.Copies = [DiskBuilder.Filled(512, value)];
+        disk.NoteWrite();
+    }
+
+    [Fact]
+    public void A_written_disk_is_saved_once_the_drive_is_quiet_and_used_next_time()
+    {
+        using var folder = new TempFolder();
+        var saves = new DiskSaves(folder.Path);
+        var disks = saves.Restore([Disk("Side A.dsk"), Disk("Side B.dsk")]);
+        string savedPath = folder.File("Side B.dsk");
+
+        Write(disks[1].Disk, 0x77);
+        saves.Update(diskCommands: 10);                         // the frame of the write
+        for (int frame = 0; frame < DiskSaves.QuietFrames - 1; frame++) saves.Update(diskCommands: 10);
+        Assert.False(File.Exists(savedPath));                  // the drive has only just stopped
+        saves.Update(diskCommands: 10);
+        Assert.True(File.Exists(savedPath));
+        Assert.False(File.Exists(folder.File("Side A.dsk")));   // never written to
+
+        var nextRun = new DiskSaves(folder.Path).Restore([Disk("Side A.dsk"), Disk("Side B.dsk")]);
+        Assert.Equal(0x77, nextRun[1].Disk.Track(5, 0).Sectors[0].Copies[0][0]);
+        Assert.NotEqual(0x77, nextRun[0].Disk.Track(5, 0).Sectors[0].Copies[0][0]);
+    }
+
+    [Fact]
+    public void Save_writes_whatever_is_left_at_the_end()
+    {
+        using var folder = new TempFolder();
+        var saves = new DiskSaves(folder.Path);
+        var disks = saves.Restore([Disk("game.dsk")]);
+        saves.Save();
+        Assert.Empty(Directory.GetFiles(folder.Path));          // nothing written yet
+        Write(disks[0].Disk, 0x12);
+        saves.Save();
+        Assert.True(File.Exists(folder.File("game.dsk")));
+    }
+
+    [Fact]
+    public void File_names_are_safe_and_distinct() =>
+        Assert.Equal(["1 Disk.dsk", "2 disk.DSK", "a_b.dsk", "Game (Side 1).dsk"],
+            DiskSaves.FileNames(["Disk.dsk", "disk.DSK", "a:b", "Game (Side 1).dsk"]));
 }
 
 public class PlaylistTests

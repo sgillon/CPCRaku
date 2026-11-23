@@ -165,7 +165,11 @@ public sealed class CpcMachine : IIoBus
         long limit = Microseconds + 2 * MicrosecondsPerFrame;
         while (Screen.FramesCompleted < target && Microseconds < limit) Step();
         Frame++;
+        FrameCompleted?.Invoke();
     }
+
+    /// <summary>Called at the end of each frame (the front end keeps written disks with it).</summary>
+    public Action? FrameCompleted { get; set; }
 
     /// <summary>Runs one instruction, or accepts an interrupt. Returns the microseconds taken.</summary>
     public int Step()

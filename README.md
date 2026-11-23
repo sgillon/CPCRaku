@@ -23,7 +23,8 @@ launch games from, especially from a front end such as LaunchBox:
 loads its files instantly from any of its disks, but can't use tapes
 yet.** Give it a `.dsk`, a `.zip` or an `.m3u` playlist, and it picks the
 program, types the command behind a black screen, and shows the game as it
-starts. Files the game saves go in `saves\` next to CPCRaku. Gamepads are
+starts. Saved games go in `saves\` next to CPCRaku, whether the game saves
+files or writes to the disk itself. Gamepads are
 the CPC's joysticks. The plan is in [docs/roadmap.md](docs/roadmap.md), and the
 reasoning behind it in
 [docs/feasibility-and-architecture.md](docs/feasibility-and-architecture.md).

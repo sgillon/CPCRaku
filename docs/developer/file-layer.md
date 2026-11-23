@@ -80,7 +80,6 @@ come first, so a saved ID.BIN would hide the game disks' copies.
 - Swapping by sector ID, for loaders that read sectors from the other
   side without going through AMSDOS.
 - Hotkeys to change disk by hand.
-- Saving sector writes to a copy of the disk image.
 
 ## The traps
 
@@ -137,8 +136,28 @@ OUT CLOSE writes the file:
 
 Saved files go to `saves\<name>\` next to CPCRaku, as `NAME.EXT`, or
 `3_NAME.EXT` for user 3. They're read back in at the next start, and they
-come before the disks' own copies. The disk images themselves never
-change.
+come before the disks' own copies.
+
+### Sector writes
+
+Some games save by writing sectors, with their own disk controller code
+or AMSDOS's sector routines, rather than through file calls. Laser Squad
+and The Lords of Midnight do this. The Lords of Midnight writes game *n*
+to whole tracks from track 2*n*. Writes that fall through to AMSDOS (drive B,
+say) also end up as sector writes.
+
+`DiskSaves` keeps them:
+- `DskImage.Writes` counts sectors written and tracks formatted.
+- Once a disk has been written to and the controller has been quiet for a
+  second, the whole disk is saved as an extended DSK
+  (`DskImage.ToBytes`) in `saves\<name>\disks\`, under the disk's own name.
+  The front end saves once more as it closes.
+- At the next start, a saved copy is used in place of the original image.
+  Delete it to start again from the original.
+- The store reads a disk's directory again after it has been written to,
+  so a file written by sectors can then be opened through the traps.
+
+The original images never change.
 
 ## AMSDOS headers
 
@@ -172,6 +191,8 @@ When a protected program ends, BASIC wipes memory up to HIMEM.
 
 ## Checking it
 
+- `--log-files` prints each file opened or saved through the traps, and
+  each disk change, with the frame number.
 - `--traps=off` loads everything through the emulated drive, as a real CPC
   would, which is useful for comparing.
 - `CpcMachine.DiskActivity` counts disk commands and trapped calls
