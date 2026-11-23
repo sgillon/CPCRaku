@@ -5,8 +5,13 @@ namespace CPCRaku.Sdl;
 
 /// <summary>
 /// The first two gamepads as CPC joysticks 0 and 1: the d-pad or left stick
-/// for directions, A (or X) for fire 1, B (or Y) for fire 2.
+/// for directions, A (or X) for fire 2, B (or Y) for fire 1.
 /// </summary>
+/// <remarks>
+/// A is fire 2 because that's where a one-button joystick's button is wired
+/// (pin 6, row 9 bit 4), so it's the fire most games read. Pirates and Killed
+/// Until Dead read nothing else.
+/// </remarks>
 internal static class SdlJoysticks
 {
     private const float StickThreshold = 0.5f;
@@ -27,9 +32,9 @@ internal static class SdlJoysticks
         if (x < -StickThreshold || pads.Button(index, SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_LEFT)) state |= JoystickState.Left;
         if (x > StickThreshold || pads.Button(index, SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_RIGHT)) state |= JoystickState.Right;
         if (pads.Button(index, SDL_GamepadButton.SDL_GAMEPAD_BUTTON_SOUTH) || pads.Button(index, SDL_GamepadButton.SDL_GAMEPAD_BUTTON_WEST))
-            state |= JoystickState.Fire1;
-        if (pads.Button(index, SDL_GamepadButton.SDL_GAMEPAD_BUTTON_EAST) || pads.Button(index, SDL_GamepadButton.SDL_GAMEPAD_BUTTON_NORTH))
             state |= JoystickState.Fire2;
+        if (pads.Button(index, SDL_GamepadButton.SDL_GAMEPAD_BUTTON_EAST) || pads.Button(index, SDL_GamepadButton.SDL_GAMEPAD_BUTTON_NORTH))
+            state |= JoystickState.Fire1;
         return state;
     }
 }

@@ -230,6 +230,25 @@ public class JoystickTests
         keyboard.ReleaseAll();                       // the player's keys, every frame
         Assert.True(keyboard.IsPressed(CpcKey.Joy0Left));
     }
+
+    [Fact]
+    public void Counts_the_frames_with_a_new_press_but_not_typing()
+    {
+        var keyboard = new Keyboard();
+        void Frame(Action held) { keyboard.ReleaseAll(); held(); keyboard.NotePresses(); }   // as the front end does
+
+        Frame(() => keyboard.Press(CpcKey.Space));
+        Frame(() => keyboard.Press(CpcKey.Space));                  // still held
+        Frame(() => { });                                           // let go
+        Frame(() => keyboard.SetTyped(CpcKey.A, shift: false));     // typed for the player
+        Assert.Equal(1, keyboard.PlayerPresses);
+
+        keyboard.SetTyped(null, false);
+        Frame(() => keyboard.SetJoystick(0, JoystickState.Up));
+        Frame(() => keyboard.SetJoystick(0, JoystickState.Up | JoystickState.Fire2));
+        Frame(() => keyboard.SetJoystick(0, JoystickState.Fire2));   // a release
+        Assert.Equal(3, keyboard.PlayerPresses);
+    }
 }
 
 public class MediaLoaderTests

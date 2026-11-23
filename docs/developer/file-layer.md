@@ -51,14 +51,29 @@ The log says "Disk 2 (name) is now in drive A" when step 3 swaps disks.
 A name without an extension tries a blank extension, then BAS, then BIN,
 at each step, as AMSDOS does.
 
-### The repeated-open rule
+### Disk checks
 
 Some games check which disk is in the drive by reading a small file that
 differs between disks, and ask for the other disk if it's the wrong one.
-Pirates' ID.BIN is one example. So when the same disk-specific file is
-opened twice in a row, the second open moves on to the next disk that has
-it, as if the player had turned the disk over. Opening any other file in
-between resets this. Shared files never swap.
+Pirates prints "INSERT GAME DISK SIDE 2 THEN PRESS TRIGGER", waits for
+fire, and reads ID.BIN, which holds 1 on side 1 and 2 on side 2. Two rules
+stand in for the player turning the disk over:
+
+- **The disk-identity rule.** A disk-identity file is on several disks,
+  different on each, and no more than a record (128 bytes) long. If one is
+  opened after the player has pressed a key or fire since the last file
+  call, it comes from the next disk that has it. Keys typed by autostart
+  don't count. `Keyboard.PlayerPresses` counts frames with a new press.
+- **The repeated-open rule.** If the same disk-specific file is opened
+  twice in a row, the second open moves on to the next disk that has it.
+  Opening any other file in between resets this. It catches a disk check
+  the first rule guessed wrong, or one with no prompt.
+
+Shared files never swap. Of the example disks, only Pirates' ID.BIN is a
+disk-identity file.
+
+Not handled yet: Pirates' save disk, whose ID.BIN holds 3. Saved files
+come first, so a saved ID.BIN would hide the game disks' copies.
 
 ### Not yet done
 

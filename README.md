@@ -58,7 +58,9 @@ Delete is CLR, and F11 or Alt+Enter toggles full screen. Esc is the CPC's
 ESC key, so close the window (or hold Back + Start on a gamepad) to quit.
 
 The first two gamepads are CPC joysticks 0 and 1: the d-pad or left stick
-to move, A to fire (fire 1), and B for fire 2.
+to move, A to fire, and B for the second fire button. (A is the CPC's
+"fire 2", where a one-button joystick's button is wired, so it's the one
+most games read.)
 
 ## Building
 

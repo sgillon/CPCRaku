@@ -37,7 +37,10 @@ use joystick 1.
 
 - The first gamepad is joystick 0, and the second is joystick 1.
 - Directions come from the d-pad or the left stick (pushed past halfway).
-  A or X is fire 1, and B or Y is fire 2.
+  A or X is fire 2, and B or Y is fire 1. A one-button joystick's button is
+  wired to fire 2 (pin 6, row 9 bit 4), so that's the fire most games read,
+  and it goes on the main button. Pirates and Killed Until Dead read only
+  fire 2.
 - `Keyboard.SetJoystick` keeps the joysticks as a layer of their own
   (`JoystickState`, bits as in the row). So the keys and the pad can be used
   together, and pressing joystick 1 is the same as pressing its keys.

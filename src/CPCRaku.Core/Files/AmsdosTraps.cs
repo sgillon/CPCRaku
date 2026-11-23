@@ -33,6 +33,7 @@ public sealed class AmsdosTraps
 
     private readonly CpcMachine _machine;
     private InStream? _in;
+    private long _pressesAtLastCall;   // the player's presses as of the last call answered
     private OutStream? _out;
 
     private enum InState { Opened, Char, Direct }
@@ -119,6 +120,7 @@ public sealed class AmsdosTraps
         if (!answered) return false;
 
         CallsAnswered++;
+        _pressesAtLastCall = _machine.Keyboard.PlayerPresses;
         var memory = _machine.Memory;
         cpu.PC = (ushort)(memory.Read(cpu.SP) | memory.Read((ushort)(cpu.SP + 1)) << 8);
         cpu.SP += 2;
@@ -161,7 +163,8 @@ public sealed class AmsdosTraps
     {
         if (_in is not null) return Fail(cpu, ErrorNotOpenAsExpected);
         if (RequestedName(cpu) is not var (name, user)) return false;
-        if (Store.Open(name, user) is not { } file) return false;   // AMSDOS looks, and reports "not found"
+        bool afterInput = _machine.Keyboard.PlayerPresses != _pressesAtLastCall;
+        if (Store.Open(name, user, afterInput) is not { } file) return false;   // AMSDOS looks, and reports "not found"
 
         ushort buffer = cpu.DE;
         byte[] header = file.HasHeader

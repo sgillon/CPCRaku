@@ -225,15 +225,25 @@ files, the repeated-open rule), the AMSDOS traps, `.m3u` playlists with
   and Rolling Thunder's title palette. Both now match WinAPE.
 - Done: in headless runs, all 23 titles reach their own screens. Loads are
   near-instant: Ghostbusters starts at frame 123 rather than 208.
-- Done: 213 tests, including the store's rules, the traps in a running
+- Done: 216 tests, including the store's rules, the traps in a running
   machine (load, `RUN` of ASCII and protected BASIC, save and reload, a
-  missing file), playlists and zips, and the `HALT` fix.
-- To check by hand: the Gauntlet level multiload in play; Pirates moving
-  between its disks; saving and reloading in Elite, Laser Squad and Lords
-  of Midnight.
-- Open: Killed Until Dead stays on "THE STORY SO FAR" with or without the
-  traps. Keys, fire and holds haven't moved it on, so the next step is to
-  see what does in WinAPE.
+  missing file, a disk check after a key press), playlists and zips, and
+  the `HALT` fix.
+- Done: checked by hand. Gauntlet's levels load instantly. Killed Until
+  Dead moves past its story screen on fire and changes disk by itself.
+  Elite saves to `saves\` and loads back.
+- Done: the disk-identity rule. Pirates asks "INSERT GAME DISK SIDE 2 THEN
+  PRESS TRIGGER" and reads ID.BIN, which holds 1 or 2. It took two presses
+  (the repeated-open rule). Now a small file that differs between disks,
+  opened just after the player pressed something, comes from the next disk.
+- Done: the gamepad's A button is fire 2. A one-button joystick's button is
+  wired there, and Pirates and Killed Until Dead read only fire 2.
+- To check by hand: Pirates' disk change on one press; saving and reloading
+  in Laser Squad and Lords of Midnight.
+- Open: Pirates' screen goes wrong soon after changing to side 2. Not yet
+  reproduced.
+- Open: Pirates' save disk holds an ID.BIN of 3. A saved file comes before
+  the disks', so once saved it would hide both game disks' ID.BIN.
 - Not done (later, if games need them): swapping disks by sector ID for
   loaders that bypass AMSDOS, disk hotkeys, and keeping sector writes.
 

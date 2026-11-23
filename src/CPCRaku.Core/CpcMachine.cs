@@ -159,6 +159,7 @@ public sealed class CpcMachine : IIoBus
     public void RunFrame()
     {
         Typing.NextFrame(Keyboard);
+        Keyboard.NotePresses();
         _keyWaitAddress = FindKeyWaitAddress();
         long target = Screen.FramesCompleted + 1;
         long limit = Microseconds + 2 * MicrosecondsPerFrame;

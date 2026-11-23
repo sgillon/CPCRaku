@@ -15,6 +15,8 @@ public sealed class Keyboard
 
     private readonly byte[] _rows = new byte[Rows];
     private readonly JoystickState[] _joysticks = new JoystickState[2];
+    private readonly byte[] _notedRows = [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF];
+    private readonly JoystickState[] _notedJoysticks = new JoystickState[2];
     private CpcKey? _typedKey;
     private bool _typedShift;
 
@@ -24,6 +26,34 @@ public sealed class Keyboard
     public Keyboard() => ReleaseAll();
 
     public bool IsPressed(CpcKey key) => (ReadRow((int)key >> 3) & (1 << ((int)key & 7))) == 0;
+
+    /// <summary>
+    /// Frames in which the player pressed something new: a key going down, or
+    /// a joystick direction or button coming on. Keys typed for the player
+    /// don't count. Updated by <see cref="NotePresses"/>.
+    /// </summary>
+    public long PlayerPresses { get; private set; }
+
+    /// <summary>
+    /// Counts a press if anything has gone down since the last call. Once a
+    /// frame (<see cref="CpcMachine.RunFrame"/>), because the front end sets
+    /// the held keys afresh each frame.
+    /// </summary>
+    public void NotePresses()
+    {
+        bool pressed = false;
+        for (int row = 0; row < Rows; row++)
+        {
+            pressed |= (~_rows[row] & _notedRows[row] & 0xFF) != 0;   // down now, up before
+            _notedRows[row] = _rows[row];
+        }
+        for (int i = 0; i < _joysticks.Length; i++)
+        {
+            pressed |= (_joysticks[i] & ~_notedJoysticks[i]) != 0;
+            _notedJoysticks[i] = _joysticks[i];
+        }
+        if (pressed) PlayerPresses++;
+    }
 
     public void Set(CpcKey key, bool pressed)
     {

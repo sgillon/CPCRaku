@@ -208,6 +208,26 @@ public class FileStoreTests
         Assert.Equal(0, store.CurrentDisk);
     }
 
+    /// <summary>Pirates: "INSERT GAME DISK SIDE 2 THEN PRESS TRIGGER", then it reads ID.BIN.</summary>
+    [Fact]
+    public void A_disk_identity_file_checked_after_a_key_press_moves_to_the_next_disk()
+    {
+        var store = new FileStore([
+            DiskBuilder.AmsdosData(("ID.BIN", Binary("ID.BIN", 1, 1)), ("DATA.BIN", Binary("DATA.BIN", 1, 200)), ("A.BIN", Binary("A.BIN", 9))),
+            DiskBuilder.AmsdosData(("ID.BIN", Binary("ID.BIN", 2, 1)), ("DATA.BIN", Binary("DATA.BIN", 2, 200)))]);
+        var afterInput = (string name) => store.Open(AmsdosName.Parse(name)!, afterInput: true);
+        Assert.True(store.IsIdentity(0, "ID", "BIN"));
+        Assert.False(store.IsIdentity(0, "DATA", "BIN"));   // over a record: data, not an identity
+
+        Assert.Equal(1, Open(store, "ID.BIN")!.Data[0]);    // no key pressed: the disk that's in
+        Open(store, "A.BIN");
+        Assert.Equal(2, afterInput("ID.BIN")!.Data[0]);     // the player answered the prompt
+        Assert.Equal(1, store.CurrentDisk);
+        Assert.Equal(2, afterInput("DATA.BIN")!.Data[0]);   // other files stay on the disk that's in
+        Assert.Equal(1, afterInput("ID.BIN")!.Data[0]);     // and back again
+        Assert.Equal(0, store.CurrentDisk);
+    }
+
     [Fact]
     public void A_name_without_an_extension_tries_blank_then_BAS_then_BIN()
     {
@@ -311,6 +331,24 @@ public class AmsdosTrapsTests
         Assert.Same(disk2, machine.Fdc.Drives[0].Disk);   // the drive agrees with the store
         Assert.Equal(diskCommands, machine.Fdc.CommandsExecuted);   // not a sector read
         Assert.True(machine.Files!.CallsAnswered > 0);
+    }
+
+    [Fact]
+    public void A_key_press_before_a_disk_identity_check_changes_disk()
+    {
+        var store = new FileStore([
+            DiskBuilder.AmsdosData(("ID.BIN", DiskBuilder.WithHeader("ID.BIN", AmsdosHeader.TypeBinary, 0x5000, [1]))),
+            DiskBuilder.AmsdosData(("ID.BIN", DiskBuilder.WithHeader("ID.BIN", AmsdosHeader.TypeBinary, 0x5000, [2])))]);
+        var machine = Boot(store);
+        Type(machine, "MEMORY &4FFF:LOAD\"id\"\n");   // typed for the player: not a press
+        Assert.Equal(1, Peek(machine, 0x5000));
+
+        machine.Keyboard.Press(CPCRaku.Core.Input.CpcKey.Shift);   // "press the trigger"
+        machine.RunFrame();
+        machine.Keyboard.Release(CPCRaku.Core.Input.CpcKey.Shift);
+        Type(machine, "LOAD\"id\"\n");
+        Assert.Equal(2, Peek(machine, 0x5000));
+        Assert.Equal(1, store.CurrentDisk);
     }
 
     [Fact]

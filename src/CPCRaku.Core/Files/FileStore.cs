@@ -39,6 +39,9 @@ public sealed class FileStore
 
     private readonly record struct FileKey(int User, string Name, string Extension);
 
+    /// <summary>The longest a disk-identity file can be: one record.</summary>
+    private const int IdentityMaxLength = 128;
+
     /// <summary>A name's copies, one per disk that has it, in disk order.</summary>
     private sealed class Entry
     {
@@ -46,6 +49,12 @@ public sealed class FileStore
 
         /// <summary>On more than one disk, and the same everywhere.</summary>
         public bool Shared { get; set; }
+
+        /// <summary>
+        /// On more than one disk, different on each, and no more than a record
+        /// long: what games check to see which disk is in.
+        /// </summary>
+        public bool Identity { get; set; }
 
         public StoredFile? On(int disk) => Copies.Find(c => c.Disk == disk);
     }
@@ -69,7 +78,10 @@ public sealed class FileStore
             }
         }
         foreach (var entry in _files.Values)
+        {
             entry.Shared = entry.Copies.Count > 1 && entry.Copies.All(c => c.Contents.AsSpan().SequenceEqual(entry.Copies[0].Contents));
+            entry.Identity = entry.Copies.Count > 1 && !entry.Shared && entry.Copies.All(c => c.Data.Length <= IdentityMaxLength);
+        }
 
         LoadSaves();
     }
@@ -107,6 +119,10 @@ public sealed class FileStore
     public bool IsShared(int user, string name, string extension) =>
         _files.TryGetValue(new FileKey(user, name, extension), out var e) && e.Shared;
 
+    /// <summary>True if the name is a disk-identity file: on several disks, different on each, and a record or less.</summary>
+    public bool IsIdentity(int user, string name, string extension) =>
+        _files.TryGetValue(new FileKey(user, name, extension), out var e) && e.Identity;
+
     /// <summary>
     /// Finds a file for reading, as AMSDOS would if the player always had the
     /// right disk in:
@@ -116,20 +132,27 @@ public sealed class FileStore
     /// <item>one on another disk, which becomes the current disk</item>
     /// </list>
     /// A name without an extension tries blank, BAS and BIN at each step.
-    /// Opening a disk-specific file twice in a row moves on to the next disk
-    /// that has it (the repeated-open rule, for disk-identity checks).
+    /// Two rules stand in for the player changing disks when a game checks
+    /// which disk is in, as "insert disk 2, then press fire" prompts do:
+    /// <list type="bullet">
+    /// <item>opening a disk-identity file just after the player pressed a key
+    /// or fire moves on to the next disk that has it</item>
+    /// <item>opening a disk-specific file twice in a row moves on to the next
+    /// disk that has it (the repeated-open rule)</item>
+    /// </list>
     /// </summary>
     /// <param name="defaultUser">The user number to use if the name doesn't give one.</param>
+    /// <param name="afterInput">True if the player has pressed a key or fire since the last file call.</param>
     /// <returns>The file, or null if no disk has it.</returns>
-    public StoredFile? Open(AmsdosName name, int defaultUser = 0)
+    public StoredFile? Open(AmsdosName name, int defaultUser = 0, bool afterInput = false)
     {
         int user = name.User ?? defaultUser;
-        var found = Find(user, name);
+        var found = Find(user, name, afterInput);
         _lastOpened = found is null ? null : new FileKey(found.User, found.Name, found.Extension);
         return found;
     }
 
-    private StoredFile? Find(int user, AmsdosName name)
+    private StoredFile? Find(int user, AmsdosName name, bool afterInput)
     {
         foreach (string ext in name.Extensions)
             if (_saves.TryGetValue(new FileKey(user, name.Name, ext), out var saved)) return saved;
@@ -140,11 +163,13 @@ public sealed class FileStore
             if (!_files.TryGetValue(key, out var entry)) continue;
             if (entry.Shared) return entry.On(_currentDisk) ?? entry.Copies[0];
             if (entry.On(_currentDisk) is not { } here) continue;
-            if (key == _lastOpened && entry.Copies.Count > 1)
+            bool again = key == _lastOpened && entry.Copies.Count > 1;
+            if (again || afterInput && entry.Identity)
             {
-                // Asked for again straight away: the game didn't like this disk's copy.
+                // Asked for again straight away, the game didn't like this disk's
+                // copy; or the player has just answered an "insert disk" prompt.
                 var next = entry.Copies.FirstOrDefault(c => c.Disk > _currentDisk) ?? entry.Copies[0];
-                SwapTo(next.Disk, $"{next.FullName} was opened again");
+                SwapTo(next.Disk, again ? $"{next.FullName} was opened again" : $"{next.FullName} was checked after a key press");
                 return next;
             }
             return here;
