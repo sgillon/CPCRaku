@@ -24,10 +24,19 @@ public sealed record StoredFile(int User, string Name, string Extension, byte[] 
     public override string ToString() => FullName;
 }
 
+/// <summary>What the player and the game have done since the last file opened.</summary>
+/// <param name="PlayerPressed">True if the player has pressed a key or fire. Keys typed for the player don't count.</param>
+/// <param name="Printed">What the game printed through the firmware.</param>
+public readonly record struct OpenContext(bool PlayerPressed = false, string? Printed = "")
+{
+    public string Printed { get; init; } = Printed ?? "";
+}
+
 /// <summary>
 /// Every file on every disk, held in memory, plus the files the game has saved.
-/// Opening a file follows the current-disk rules, which stand in for the player
-/// swapping disks.
+/// When a file is opened, the store's <see cref="Choosers"/> decide which disk
+/// is in drive A, standing in for the player changing disks; the store then
+/// finds the file.
 /// </summary>
 /// <remarks>See docs/developer/file-layer.md.</remarks>
 public sealed class FileStore
@@ -35,21 +44,10 @@ public sealed class FileStore
     private readonly Dictionary<FileKey, Entry> _files = [];
     private readonly Dictionary<FileKey, StoredFile> _saves = [];
     private FileKey? _lastOpened;
-    private int _menuStays;   // the same file checked again after a menu pick, kept on the same disk, this many times running
     private readonly long[] _indexedWrites;
     private int _currentDisk;
 
     private readonly record struct FileKey(int User, string Name, string Extension);
-
-    /// <summary>
-    /// How many times running a file can be checked again after a menu pick
-    /// before the disk moves on anyway: a way out for a game that draws its
-    /// own prompt but prints other text through the firmware.
-    /// </summary>
-    private const int MenuStaysAllowed = 3;
-
-    /// <summary>The longest a disk-identity file can be: one record.</summary>
-    private const int IdentityMaxLength = 128;
 
     /// <summary>A name's copies, one per disk that has it, in disk order.</summary>
     private sealed class Entry
@@ -58,12 +56,6 @@ public sealed class FileStore
 
         /// <summary>On more than one disk, and the same everywhere.</summary>
         public bool Shared { get; set; }
-
-        /// <summary>
-        /// On more than one disk, different on each, and no more than a record
-        /// long: what games check to see which disk is in.
-        /// </summary>
-        public bool Identity { get; set; }
 
         public StoredFile? On(int disk) => Copies.Find(c => c.Disk == disk);
     }
@@ -107,10 +99,7 @@ public sealed class FileStore
     private void Classify()
     {
         foreach (var entry in _files.Values)
-        {
             entry.Shared = entry.Copies.Count > 1 && entry.Copies.All(c => c.Contents.AsSpan().SequenceEqual(entry.Copies[0].Contents));
-            entry.Identity = entry.Copies.Count > 1 && !entry.Shared && entry.Copies.All(c => c.Data.Length <= IdentityMaxLength);
-        }
     }
 
     /// <summary>
@@ -148,6 +137,13 @@ public sealed class FileStore
     /// <summary>True if the save disk is in drive A.</summary>
     public bool SaveDiskIn => _currentDisk == SaveDisk;
 
+    /// <summary>
+    /// Decide, in turn, which disk is in drive A when a file is opened. The
+    /// first that doesn't pass decides; if all pass, the disk stays. Starts
+    /// with <see cref="StandardDiskChooser"/>; a game's own rules go in front.
+    /// </summary>
+    public List<IDiskChooser> Choosers { get; } = [new StandardDiskChooser()];
+
     /// <summary>Reports each change of the current disk, and other things worth logging.</summary>
     public Action<string>? Log { get; set; }
 
@@ -177,126 +173,83 @@ public sealed class FileStore
     public bool IsShared(int user, string name, string extension) =>
         _files.TryGetValue(new FileKey(user, name, extension), out var e) && e.Shared;
 
-    /// <summary>True if the name is a disk-identity file: on several disks, different on each, and a record or less.</summary>
-    public bool IsIdentity(int user, string name, string extension) =>
-        _files.TryGetValue(new FileKey(user, name, extension), out var e) && e.Identity;
-
     /// <summary>
-    /// Finds a file for reading, as AMSDOS would if the player always had the
-    /// right disk in:
+    /// Finds a file for reading. First the <see cref="Choosers"/> decide which
+    /// disk is in; then the file comes from, in this order:
     /// <list type="number">
+    /// <item>the save disk, if it's in and has the file</item>
     /// <item>a file the game saved</item>
-    /// <item>a shared file, or one on the current disk</item>
-    /// <item>one on another disk, which becomes the current disk</item>
+    /// <item>a shared file (any disk's copy), or the disk in drive A</item>
     /// </list>
     /// A name without an extension tries blank, BAS and BIN at each step.
-    /// With the save disk in, its own files come before all of these.
-    /// Rules stand in for the player changing disks when a game checks which
-    /// disk is in, as "insert disk 2, then press fire" prompts do:
-    /// <list type="bullet">
-    /// <item>a disk prompt the player has answered puts in the disk it names
-    /// (see <see cref="FollowPrompt"/>)</item>
-    /// <item>otherwise, opening a disk-identity file just after the player
-    /// pressed a key or fire moves on to the next disk that has it</item>
-    /// <item>opening a disk-specific file twice in a row moves on to the next
-    /// disk that has it (the repeated-open rule)</item>
-    /// </list>
-    /// Neither of the last two applies if the game printed something other
-    /// than a prompt (a menu the player picked from), unless the same file has
-    /// been checked that way <see cref="MenuStaysAllowed"/> times running.
     /// </summary>
     /// <param name="defaultUser">The user number to use if the name doesn't give one.</param>
-    /// <param name="afterInput">True if the player has pressed a key or fire since the last file opened.</param>
-    /// <param name="prompt">What the game printed since the last file opened.</param>
     /// <returns>The file, or null if it isn't there: AMSDOS then looks on the disk in drive A.</returns>
-    public StoredFile? Open(AmsdosName name, int defaultUser = 0, bool afterInput = false, DiskPrompt prompt = default)
+    public StoredFile? Open(AmsdosName name, int defaultUser = 0, OpenContext context = default)
     {
         int user = name.User ?? defaultUser;
         RefreshWrittenDisks();
-        bool followed = afterInput && FollowPrompt(prompt);
-        bool menu = prompt.Kind == PromptKind.NoPrompt;
-        bool checkedAgain = _lastOpened is { } last && last.User == user && last.Name == name.Name &&
-                            (name.Extension is null || last.Extension == name.Extension);
-        if (menu && afterInput && checkedAgain && ++_menuStays > MenuStaysAllowed) menu = false;
-        if (!menu || !afterInput || !checkedAgain) _menuStays = 0;
-        var found = Find(user, name, followed, nextDisk: afterInput && !followed && !menu, repeatable: !followed && !menu);
+        Choose(name, user, forWriting: false, context);
+        var found = Find(user, name);
         _lastOpened = found is null ? null : new FileKey(found.User, found.Name, found.Extension);
         return found;
     }
 
     /// <summary>
-    /// Puts in the disk a prompt asks for: the save disk for "save disk",
-    /// "blank disk" or "formatted disk", or game disk <i>n</i> for "side
-    /// <i>n</i>" or "disk <i>n</i>". Call it once the player has answered.
+    /// Lets the <see cref="Choosers"/> decide which disk is in before a file is
+    /// written: the save disk, say, when the game has just asked for it.
     /// </summary>
-    /// <returns>True if the prompt named a disk there is.</returns>
-    public bool FollowPrompt(DiskPrompt prompt)
+    public void OpenForWriting(AmsdosName name, int defaultUser = 0, OpenContext context = default)
     {
-        if (prompt.Kind != PromptKind.Prompt) return false;
-        if (prompt.SaveDisk && SaveDisk is { } save)
-        {
-            SwapTo(save, "the game asked for a save disk");
-            return true;
-        }
-        if (prompt.Disk is { } n && n >= 1 && n <= GameDisks)
-        {
-            SwapTo(n - 1, $"the game asked for disk {n}");
-            return true;
-        }
-        return false;
+        RefreshWrittenDisks();
+        Choose(name, name.User ?? defaultUser, forWriting: true, context);
     }
 
-    /// <param name="followed">True if the player has just put in the disk a prompt asked for.</param>
-    /// <param name="nextDisk">True if the player has just pressed for a disk check that didn't name a disk.</param>
-    /// <param name="repeatable">
-    /// False if the repeated-open rule is off: the disk was just put in as asked,
-    /// or the game printed something other than a prompt since the last file
-    /// call (a menu, not a complaint about the disk).
-    /// </param>
-    private StoredFile? Find(int user, AmsdosName name, bool followed, bool nextDisk, bool repeatable)
+    private void Choose(AmsdosName name, int user, bool forWriting, OpenContext context)
     {
+        var files = new List<DiskCopies>();
         foreach (string ext in name.Extensions)
         {
             var key = new FileKey(user, name.Name, ext);
-            if (!_saves.TryGetValue(key, out var saved)) continue;
-            // With the save disk in, its own files come before saves kept as files.
-            if (SaveDiskIn && _files.TryGetValue(key, out var onDisks) && onDisks.On(_currentDisk) is not null) continue;
-            return saved;
+            if (_files.TryGetValue(key, out var entry)) files.Add(new DiskCopies(ext, entry.Copies, entry.Shared, key == _lastOpened));
+        }
+        bool saved = name.Extensions.Any(ext => _saves.ContainsKey(new FileKey(user, name.Name, ext)));
+        var request = new DiskRequest(name, user, forWriting, _currentDisk, GameDisks, SaveDisk, files, saved,
+            context.PlayerPressed, context.Printed);
+
+        foreach (var chooser in Choosers)
+        {
+            var choice = chooser.Choose(request);
+            if (choice.Kind == DiskChoiceKind.Pass) continue;
+            if (choice.Kind == DiskChoiceKind.Insert) SwapTo(choice.Disk, choice.Reason ?? "chosen");
+            return;
+        }
+    }
+
+    private StoredFile? Find(int user, AmsdosName name)
+    {
+        if (SaveDiskIn)
+        {
+            foreach (string ext in name.Extensions)
+                if (_files.TryGetValue(new FileKey(user, name.Name, ext), out var entry) && entry.On(_currentDisk) is { } onSaveDisk)
+                    return onSaveDisk;
         }
 
         foreach (string ext in name.Extensions)
-        {
-            var key = new FileKey(user, name.Name, ext);
-            if (!_files.TryGetValue(key, out var entry)) continue;
-            if (entry.Shared) return entry.On(_currentDisk) ?? entry.Copies[0];
-            var here = entry.On(_currentDisk);
-            bool again = repeatable && here is not null && key == _lastOpened && entry.Copies.Count > 1;
-            if (again || nextDisk && entry.Identity)
-            {
-                // Asked for again straight away, the game didn't like this disk's
-                // copy; or the player has just answered an "insert disk" prompt.
-                var next = entry.Copies.FirstOrDefault(c => c.Disk > _currentDisk) ?? entry.Copies[0];
-                SwapTo(next.Disk, again ? $"{next.FullName} was opened again" : $"{next.FullName} was checked after a key press");
-                return next;
-            }
-            if (here is not null) return here;
-        }
+            if (_saves.TryGetValue(new FileKey(user, name.Name, ext), out var saved)) return saved;
 
         foreach (string ext in name.Extensions)
         {
             if (!_files.TryGetValue(new FileKey(user, name.Name, ext), out var entry)) continue;
-            // A disk check reads the disk that's in. A blank save disk has no
-            // identity file, and the game needs to see that.
-            if (entry.Identity && (followed || SaveDiskIn)) continue;
-            var copy = entry.Copies[0];
-            SwapTo(copy.Disk, $"{copy.FullName} is on it");
-            return copy;
+            if (entry.Shared) return entry.On(_currentDisk) ?? entry.Copies[0];
+            if (entry.On(_currentDisk) is { } here) return here;
         }
         return null;
     }
 
     private void SwapTo(int disk, string reason)
     {
+        if ((uint)disk >= (uint)Disks.Count) throw new InvalidOperationException($"A disk chooser asked for disk {disk + 1}, and there are {Disks.Count}.");
         if (disk == _currentDisk) return;
         Log?.Invoke($"Disk {disk + 1} ({Disks[disk].Name}) is now in drive A: {reason}.");
         CurrentDisk = disk;

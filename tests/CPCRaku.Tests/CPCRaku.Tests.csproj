@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\CPCRaku.Core\CPCRaku.Core.csproj" />
+    <ProjectReference Include="..\..\src\CPCRaku.Profiles\CPCRaku.Profiles.csproj" />
   </ItemGroup>
 
 </Project>

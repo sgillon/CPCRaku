@@ -4,6 +4,7 @@
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/CPCRaku.Core/CPCRaku.Core.csproj" />
+    <Project Path="src/CPCRaku.Profiles/CPCRaku.Profiles.csproj" />
     <Project Path="src/CPCRaku/CPCRaku.csproj" />
   </Folder>
   <Folder Name="/tests/">

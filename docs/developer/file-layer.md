@@ -28,9 +28,10 @@ In a playlist:
 The first disk starts in drive A. The saves folder is named after the
 first file given, without its extension.
 
-After the game's disks comes a **save disk**, a blank disk in AMSDOS's data
-format (`DskImage.BlankData`), for games that keep saved games on a disk of
-their own. It isn't listed with the others. Once written to, it's kept as
+If the game's profile says it saves to a disk of its own (see
+[profiles.md](profiles.md)), a **save disk** comes after the game's disks:
+a blank disk in AMSDOS's data format (`DskImage.BlankData`). It isn't
+listed with the others. Once written to, it's kept as
 `saves\<name>\disks\Save disk.dsk`, like any written disk (see "Sector
 writes"), and used from then on.
 
@@ -46,73 +47,57 @@ The store tracks a **current disk**, the one notionally in drive A. When
 that changes, the machine puts that disk in the emulated drive too, so a
 loader that then reads sectors directly finds the disk it expects.
 
-`Open` looks for a file in this order:
+When a file is opened, two things happen in turn:
 
-1. a file the game saved, unless the save disk is in and has the file
-2. a shared file, or one on the current disk
-3. one on another disk, which then becomes the current disk. Not for a
-   disk-identity file when the save disk is in, or a prompt has just named
-   the disk: a blank save disk has no ID.BIN, and the game must see that
+1. **The disk choosers decide which disk is in drive A.** This stands in
+   for the player changing disks. See "Changing disks", below.
+2. **The store finds the file**, in this order:
+   1. the save disk's copy, if the save disk is in and has the file
+   2. a file the game saved
+   3. a shared file (any disk's copy will do), or the copy on the disk in
+      drive A
 
-The log says "Disk 2 (name) is now in drive A" when step 3 swaps disks.
+   If none of these has it, the trap leaves the call to AMSDOS, which looks
+   on the disk in drive A and reports "not found".
 
 A name without an extension tries a blank extension, then BAS, then BIN,
 at each step, as AMSDOS does.
 
-### Disk checks
+### Changing disks
 
-Some games check which disk is in the drive by reading a small file that
-differs between disks, and ask for the other disk if it's the wrong one.
-Pirates prints "INSERT GAME DISK SIDE 2 THEN PRESS TRIGGER", waits for
-fire, and reads ID.BIN, which holds 1 on side 1 and 2 on side 2. Its save
-disk has an ID.BIN holding 3.
+The store asks its **disk choosers** (`FileStore.Choosers`, each an
+`IDiskChooser`) in turn. Each sees a `DiskRequest`:
+- the name asked for, and whether it's being read or written
+- the disk in drive A, how many game disks there are, and the save disk
+- each disk's copy of the file, whether the copies are shared, and whether
+  the file was the last one opened
+- whether the game saved the file earlier
+- whether the player has pressed a key or fire since the last file opened
+  (`Keyboard.PlayerPresses` counts frames with a new press; keys typed by
+  autostart don't count)
+- what the game printed through TXT OUTPUT (&BB5A, which BASIC's `PRINT`
+  uses) since the last file opened. The traps keep this.
 
-The traps keep the text the game prints through TXT OUTPUT (&BB5A, which
-BASIC's `PRINT` uses) since the last file opened. They also count the
-player's presses (`Keyboard.PlayerPresses`, frames with a new key or fire;
-keys typed by autostart don't count). `DiskPrompt.Read` looks for the last
-"insert", "turn", "flip" or "place" in the text, and for what follows:
+Each chooser answers **Insert** (put this disk in), **Keep** (leave the
+disk that's in) or **Pass** (no view: ask the next). The first answer that
+isn't Pass decides. The log says "Disk 2 (name) is now in drive A" and why.
 
-| Printed | Disk put in |
-|---|---|
-| "save disk", "saved game disk", "blank", "formatted" | the save disk |
-| "side 2", "disk 2", "side B" | game disk 2 |
-| none of these | none named |
+The core has one chooser, `StandardDiskChooser`, with the rules every game
+gets. They're chosen to be safe for any game:
 
-Bit 7 is ignored (Pirates marks the ends of its lines with it), and so are
-control codes. Then, when a file is opened:
+1. A file on the disk that's in comes from that disk. A shared file, a
+   file the game saved, or a file being written changes nothing.
+2. **The repeated-open rule.** A disk-specific file opened twice in a row
+   comes from the next disk that has it the second time. Opening any other
+   file in between resets this. Some games check which disk is in by
+   reading a small file that differs between disks, and ask again if it's
+   the wrong one, so the second try gets the other disk.
+3. A file that isn't on the disk that's in puts in the first disk that has
+   it. Killed Until Dead changes disks this way.
 
-- **A prompt the player answered** (a press since the last file opened)
-  puts in the disk it names, before the file is looked for. This applies
-  to opening a file for writing too, so a game that asks for its save disk
-  and then saves without checking it saves to the save disk.
-- **The disk-identity rule.** A disk-identity file is on several disks,
-  different on each, and no more than a record (128 bytes) long. If one is
-  opened after a press, with a prompt that names no disk or with nothing
-  printed (a game that draws its own text), it comes from the next disk
-  that has it.
-- **The repeated-open rule.** If the same disk-specific file is opened
-  twice in a row, the second open moves on to the next disk that has it.
-  Opening any other file in between resets this. It catches a disk check
-  the first rule guessed wrong, or one with no prompt.
-- **Menus.** If the game printed text that isn't a prompt, such as Pirates'
-  town menu before it checks that side 2 is still in, neither of the last
-  two rules applies. If the same file is checked that way after a press
-  four times running, the disk moves on anyway, in case a game draws its
-  own prompt but prints other text.
-
-Shared files never swap. Of the example disks, only Pirates' ID.BIN is a
-disk-identity file.
-
-Pirates' saves, as these rules play them:
-- In town, "SAVE GAME" checks ID.BIN with no prompt, so side 2 stays in.
-- "INITIALISE DISK" asks for "A FORMATTED DISK", so the save disk goes in.
-  It's blank, so AMSDOS finds no ID.BIN, and Pirates writes one holding 3,
-  then FAME.
-- Picking a slot checks ID.BIN again, finds 3, and saves SGAME*n* and
-  SLDAT*n*. Then "INSERT GAME DISK SIDE 2" puts side 2 back.
-- "CONTINUE A SAVED GAME" asks for "GAME SAVE DISK", and the hall of fame
-  asks for "YOUR GAME SAVE DISK".
+Anything more particular to a game, such as reading its prompts or giving
+it a save disk, comes from its **profile**. A profile's chooser goes in
+front of the standard one. See [profiles.md](profiles.md).
 
 ### Not yet done
 

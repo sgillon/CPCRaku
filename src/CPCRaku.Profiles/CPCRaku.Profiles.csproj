@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Game profiles: .ini files that describe how particular games change
+       disks and save, read and matched here, and turned into rules the core
+       calls through its hooks. The core doesn't depend on this project. -->
+  <PropertyGroup>
+    <RootNamespace>CPCRaku.Profiles</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CPCRaku.Core\CPCRaku.Core.csproj" />
+  </ItemGroup>
+
+</Project>

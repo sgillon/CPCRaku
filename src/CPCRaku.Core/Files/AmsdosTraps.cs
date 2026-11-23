@@ -157,11 +157,11 @@ public sealed class AmsdosTraps
         _printed.Append(c);
     }
 
-    /// <summary>The player has pressed a key or fire since the last file opened.</summary>
-    private bool AfterInput => _machine.Keyboard.PlayerPresses != _pressesAtLastCall;
+    /// <summary>What the player and the game have done since the last file opened, for the store's disk choosers.</summary>
+    private OpenContext Context => new(_machine.Keyboard.PlayerPresses != _pressesAtLastCall, _printed.ToString());
 
-    /// <summary>The disk prompt, if any, in what the game printed since the last file opened.</summary>
-    public DiskPrompt Prompt => DiskPrompt.Read(_printed.ToString());
+    /// <summary>What the game has printed through TXT OUTPUT since the last file opened.</summary>
+    public string Printed => _printed.ToString();
 
     /// <summary>True if the entry still holds AMSDOS's far call: <c>RST 3</c> and a far address in ROM 7.</summary>
     private bool IsAmsdosEntry(ushort pc)
@@ -219,7 +219,7 @@ public sealed class AmsdosTraps
     {
         if (_in is not null) return Fail(cpu, ErrorNotOpenAsExpected);
         if (RequestedName(cpu) is not var (name, user)) return false;
-        if (Store.Open(name, user, AfterInput, Prompt) is not { } file)
+        if (Store.Open(name, user, Context) is not { } file)
         {
             // AMSDOS looks on the disk in drive A, and reports "not found".
             if (Store.SaveDiskIn) Trace?.Invoke($"{name} isn't on the save disk");
@@ -303,7 +303,7 @@ public sealed class AmsdosTraps
     {
         if (_out is not null) return Fail(cpu, ErrorNotOpenAsExpected);
         if (RequestedName(cpu) is not var (name, user)) return false;
-        if (AfterInput) Store.FollowPrompt(Prompt);
+        Store.OpenForWriting(name, user, Context);
         if (Store.SaveDiskIn)
         {
             // Onto the save disk: AMSDOS writes it, so that it's a disk like

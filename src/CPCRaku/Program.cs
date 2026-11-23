@@ -3,6 +3,7 @@ using CPCRaku.Core.Files;
 using CPCRaku.Core.Launch;
 using CPCRaku.Core.Media;
 using CPCRaku.Core.Memory;
+using CPCRaku.Profiles;
 using CPCRaku.Sdl;
 using SDL;
 using static SDL.SDL3;
@@ -28,6 +29,9 @@ internal static unsafe class Program
               Check the window, sound, keyboard and gamepads (no emulation).
           CPCRaku --about
               Show the ROM copyright notice and check the bundled ROMs.
+          CPCRaku --files <image.dsk|archive.zip|list.m3u>...
+              List the files on each disk, with the checksums a profile's
+              [Match] section uses.
           CPCRaku --help
 
         Options:
@@ -39,6 +43,8 @@ internal static unsafe class Program
                                 and each disk change.
           --traps=off           Load files through the emulated disk drive
                                 only, as a real CPC would (slower).
+          --profile=FILE|none   Use this game profile, or none, rather than
+                                the one that matches the disks.
           --display=N           Window scale, 1 to 3 (default 1).
           --frames=N            Stop after N frames (50 a second).
           --headless            No window: run --frames frames (default 250) and stop.
@@ -54,12 +60,20 @@ internal static unsafe class Program
         image or playlist. A disk the software writes sectors to is kept there
         too (in "disks") and used instead of the original next time.
 
+        Game profiles, in the profiles folder next to CPCRaku, tell it how
+        particular games change disks and save. Put your own in profiles\user,
+        where they win over the ones that come with CPCRaku; start from
+        profiles\_template.ini.
+
         Keys are mapped by character: what a key types on the PC, it types on
         the CPC. The keypad is the CPC's F0 to F9; Alt or End is COPY; Delete is
         CLR; F11 or Alt+Enter is full screen.
         """;
 
-    /// <summary>The blank disk that comes after the game's own, and its name in <c>saves\&lt;name&gt;\disks</c>.</summary>
+    /// <summary>
+    /// The blank disk that comes after the game's own when its profile says it
+    /// saves to a disk of its own, and its name in <c>saves\&lt;name&gt;\disks</c>.
+    /// </summary>
     private const string SaveDiskName = "Save disk.dsk";
 
     private const string RomNotice = """
@@ -74,11 +88,11 @@ internal static unsafe class Program
     private static int Main(string[] args)
     {
         WindowsConsole.Attach();
-        bool sdlTest = false, about = false, headless = false, traps = true, modelGiven = false, logFiles = false;
+        bool sdlTest = false, about = false, headless = false, traps = true, modelGiven = false, logFiles = false, listFiles = false;
         int scale = 1;
         long frames = -1, typeAt = DefaultTypeAt;
         var model = CpcModel.Cpc6128;
-        string? screenshotPath = null, wavPath = null, typeText = null, run = null;
+        string? screenshotPath = null, wavPath = null, typeText = null, run = null, profileOption = null;
         var mediaPaths = new List<string>();
 
         foreach (var arg in args)
@@ -97,27 +111,50 @@ internal static unsafe class Program
             else if (TryValue(arg, "--type-at=", out var at) && long.TryParse(at, out typeAt) && typeAt >= 0) { }
             else if (TryValue(arg, "--traps=", out var t) && t is "on" or "off") traps = t == "on";
             else if (arg == "--log-files") logFiles = true;
+            else if (arg == "--files") listFiles = true;
+            else if (TryValue(arg, "--profile=", out var pr) && pr.Length > 0) profileOption = pr;
             else if (!arg.StartsWith('-')) mediaPaths.Add(arg);
             else return Fail($"Unrecognised option: {arg}\n\n{Usage}");
         }
 
         if (about) { _consoleOnly = true; return ShowAbout(); }
+        if (listFiles) { _consoleOnly = true; return ListFiles(mediaPaths); }
+
+        GameProfile? namedProfile = null;
+        if (profileOption is not (null or "none"))
+        {
+            try
+            {
+                namedProfile = GameProfile.Load(profileOption, WarnProfile);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return Fail($"Can't read the profile {profileOption}: {ex.Message}");
+            }
+        }
         if (sdlTest) return RunSdlTest(scale, Math.Max(frames, 0));
         if (headless) _consoleOnly = true;
 
         MediaSet? media = null;
         AutoStarter? autoStart = null;
         DiskSaves? diskSaves = null;
+        GameProfile? profile = null;
+        int? saveDisk = null;
         string? savesFolder = null;
         if (mediaPaths.Count > 0)
         {
             try
             {
                 media = MediaLoader.Load(mediaPaths);
-                // A blank disk after the game's own, for games that save to a
-                // disk of their own. Kept, once written to, as any disk is.
-                var saveDisk = new LoadedDisk(DskImage.BlankData(SaveDiskName), SaveDiskName);
-                media = media with { Disks = [.. media.Disks, saveDisk] };
+                profile = profileOption is null ? FindProfile(media) : namedProfile;
+                if (profile is not null) Console.WriteLine($"Profile: {profile.Name} ({Path.GetFileName(profile.Path)}).");
+                if (profile?.Saving == SavingMethod.SaveDisk)
+                {
+                    // A blank disk after the game's own, for the game to keep
+                    // its saves on. Kept, once written to, as any disk is.
+                    saveDisk = media.Disks.Count;
+                    media = media with { Disks = [.. media.Disks, new LoadedDisk(DskImage.BlankData(SaveDiskName), SaveDiskName)] };
+                }
                 savesFolder = Path.Combine(AppContext.BaseDirectory, "saves", media.Name);
                 diskSaves = new DiskSaves(Path.Combine(savesFolder, "disks")) { Log = Console.WriteLine };
                 media = media with { Disks = diskSaves.Restore(media.Disks) };
@@ -147,8 +184,9 @@ internal static unsafe class Program
                 return Fail("The CPC 464 has no disk drive, so it can't use a disk image. Leave out --model=464.");
 
             var first = media.Disks[0];
-            if (media.Disks.Count > 2)
-                Console.WriteLine($"Disks: {string.Join(", ", media.Disks.SkipLast(1).Select((d, i) => $"{i + 1} {d.Name}"))}.");
+            var gameDisks = media.Disks.Take(saveDisk ?? media.Disks.Count).ToList();
+            if (gameDisks.Count > 1)
+                Console.WriteLine($"Disks: {string.Join(", ", gameDisks.Select((d, i) => $"{i + 1} {d.Name}"))}.");
             var choice = AutoStart.Choose(first.Disk, first.Name, run);
             Console.WriteLine(choice.Command is null
                 ? $"Autostart: nothing ({choice.Reason})."
@@ -163,10 +201,8 @@ internal static unsafe class Program
             machine = new CpcMachine(model, roms);
             if (media is not null && traps)
             {
-                var store = new FileStore(media.Disks.Select(d => d.Disk).ToList(), savesFolder, saveDisk: media.Disks.Count - 1)
-                {
-                    Log = Console.WriteLine,
-                };
+                var store = new FileStore(media.Disks.Select(d => d.Disk).ToList(), savesFolder, saveDisk) { Log = Console.WriteLine };
+                if (profile is not null) store.Choosers.Insert(0, new ProfileDiskChooser(profile));
                 var files = machine.UseFiles(store);
                 files.Warn = Console.Error.WriteLine;
                 if (logFiles)
@@ -189,6 +225,43 @@ internal static unsafe class Program
             : RunWindow(machine, autoStart, scale, Math.Max(frames, 0), screenshotPath, typeText, typeAt);
         diskSaves?.Save();   // anything written in the last second
         return result;
+    }
+
+    /// <summary>The profiles folder next to CPCRaku; the user's own are in its <c>user</c> folder.</summary>
+    private static string ProfilesFolder => Path.Combine(AppContext.BaseDirectory, "profiles");
+
+    private static void WarnProfile(string message) => Console.Error.WriteLine($"Profile {message}");
+
+    /// <summary>The game profile whose [Match] files are on the disks, if any.</summary>
+    private static GameProfile? FindProfile(MediaSet media)
+    {
+        var library = ProfileLibrary.Load(ProfilesFolder, Path.Combine(ProfilesFolder, "user"), WarnProfile);
+        return library.Find(new FileStore(media.Disks.Select(d => d.Disk).ToList()).DiskFiles);
+    }
+
+    /// <summary>--files: each disk's files, as lines a profile's [Match] section can use.</summary>
+    private static int ListFiles(List<string> paths)
+    {
+        if (paths.Count == 0) return Fail("--files needs a disk image, zip or playlist to list.");
+        MediaSet media;
+        try
+        {
+            media = MediaLoader.Load(paths);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            return Fail($"Can't open {Path.GetFileName(paths[0])}: {ex.Message}");
+        }
+        Console.WriteLine("; The files on each disk, with the checksums a profile's [Match] section uses.");
+        for (int i = 0; i < media.Disks.Count; i++)
+        {
+            Console.WriteLine();
+            Console.WriteLine($"; Disk {i + 1}: {media.Disks[i].Name}");
+            var files = new FileStore([media.Disks[i].Disk]).DiskFiles.OrderBy(f => f.FullName, StringComparer.Ordinal).ToList();
+            if (files.Count == 0) Console.WriteLine("; (no AMSDOS files)");
+            foreach (var file in files) Console.WriteLine($"{file.FullName} = {GameProfile.Checksum(file):X8}");
+        }
+        return 0;
     }
 
     /// <summary>When --type starts, unless --type-at says otherwise: after the machine has booted.</summary>

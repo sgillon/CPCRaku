@@ -24,8 +24,8 @@ loads its files instantly from any of its disks, but can't use tapes
 yet.** Give it a `.dsk`, a `.zip` or an `.m3u` playlist, and it picks the
 program, types the command behind a black screen, and shows the game as it
 starts. Saved games go in `saves\` next to CPCRaku, whether the game saves
-files, writes to the disk itself, or asks for a save disk of its own (there's
-always a blank one to hand). Gamepads are
+files, writes to the disk itself, or (with a game profile) asks for a save
+disk of its own. Gamepads are
 the CPC's joysticks. The plan is in [docs/roadmap.md](docs/roadmap.md), and the
 reasoning behind it in
 [docs/feasibility-and-architecture.md](docs/feasibility-and-architecture.md).
@@ -53,6 +53,13 @@ Pirates (1987)(Microprose Software)(Disk 2 of 2).dsk
 
 A `.zip` holding several disks loads them all, in name order, or in the
 order of an `.m3u` inside it.
+
+A few games change disks or save in their own way. **Game profiles**, in
+`profiles\` next to CPCRaku, describe them. Pirates' profile gives it a
+save disk and tells CPCRaku which disk each of its prompts asks for. Put
+your own profiles in `profiles\user\`, where they win over the ones that
+come with CPCRaku. Start from `profiles\_template.ini`, and use
+`CPCRaku --files game.dsk` to see the files a profile can match on.
 
 Keys are mapped by character: whatever a key types on the PC, it types on
 the CPC. The numeric keypad is the CPC's f0 to f9, Alt or End is COPY,

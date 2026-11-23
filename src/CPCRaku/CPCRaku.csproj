@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\CPCRaku.Core\CPCRaku.Core.csproj" />
+    <ProjectReference Include="..\CPCRaku.Profiles\CPCRaku.Profiles.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -21,6 +22,12 @@
   <!-- The system ROMs and Amstrad's permission notice ship next to the program. -->
   <ItemGroup>
     <None Include="..\..\roms\*" LinkBase="roms" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- The game profiles that come with CPCRaku, the template, and the folder
+       for the user's own (profiles\user), which keeps theirs apart. -->
+  <ItemGroup>
+    <None Include="..\..\profiles\**\*" LinkBase="profiles" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

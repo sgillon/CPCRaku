@@ -205,8 +205,9 @@ files, the repeated-open rule), the AMSDOS traps, `.m3u` playlists with
 - Elite, Laser Squad and Lords of Midnight save and reload games through
   `saves\`
 
-**Progress (2026-11-23):** done. Every check above passed by hand. Pirates'
-save disk (below) is built and tested, and waits for a check by hand.
+**Progress (2026-11-23):** done. Every check above passed by hand, and
+so did Pirates' save disk. Game profiles (below) now hold what's particular
+to a game.
 - Done: the file store, holding every readable file from every disk. It
   covers shared and disk-specific files, the current disk, the extension
   order, the repeated-open rule and saves first. See
@@ -226,10 +227,10 @@ save disk (below) is built and tested, and waits for a check by hand.
   and Rolling Thunder's title palette. Both now match WinAPE.
 - Done: in headless runs, all 23 titles reach their own screens. Loads are
   near-instant: Ghostbusters starts at frame 123 rather than 208.
-- Done: 244 tests, including the store's rules, the traps in a running
+- Done: 251 tests, including the store's rules, the traps in a running
   machine (load, `RUN` of ASCII and protected BASIC, save and reload, a
-  missing file, a disk check after a key press), saving written disks,
-  playlists and zips, and the `HALT` fix.
+  missing file, a save disk), saving written disks, playlists and zips,
+  profiles, and the `HALT` fix.
 - Done: checked by hand. Gauntlet's levels load instantly. Killed Until
   Dead moves past its story screen on fire and changes disk by itself.
   Elite saves to `saves\` and loads back.
@@ -237,6 +238,7 @@ save disk (below) is built and tested, and waits for a check by hand.
   PRESS TRIGGER" and reads ID.BIN, which holds 1 or 2. It took two presses
   (the repeated-open rule). Now a small file that differs between disks,
   opened just after the player pressed something, comes from the next disk.
+  (Later moved into profiles, as `next disk on any press`: see below.)
 - Done: the gamepad's A button is fire 2. A one-button joystick's button is
   wired there, and Pirates and Killed Until Dead read only fire 2.
 - Done: sector writes are kept. Laser Squad and The Lords of Midnight save
@@ -260,16 +262,23 @@ save disk (below) is built and tested, and waits for a check by hand.
   &A79F for writing), and the buffer is left alone. In a headless run
   (with the opening duel patched out of PICK.BAS in memory) the game now
   loads TOWN.BAS from side 2 and reaches Port Royale.
-- Done, to check by hand: Pirates' save disk. Pirates keeps saved games on
+- Done: checked by hand. Pirates' save disk. Pirates keeps saved games on
   a disk of their own, which it marks with an ID.BIN holding 3. It writes
   that file when the player picks "INITIALISE DISK", then asks for the save
-  disk by name before each save or load. There's now always a blank save
-  disk after the game's own, kept in `saves\<name>\disks\` once written to.
-  The traps read the text a game prints through the firmware, so "INSERT
-  GAME SAVE DISK", "A FORMATTED DISK" and "SIDE 2" each put in the disk
-  they name once the player presses. Checks after a menu pick leave the
-  disk where it is. AMSDOS writes to the save disk itself, so `|ERA` and
-  `CAT` work there too.
+  disk by name before each save or load. It gets a blank save disk after
+  its own, kept in `saves\<name>\disks\` once written to. AMSDOS writes to
+  the save disk itself, so `|ERA` and `CAT` work there too.
+- Done: game profiles. What's particular to a game is now kept out of the
+  emulation. The core decides which disk is in through one hook
+  (`IDiskChooser`), with only the rules that are safe for every game. A new
+  project, CPCRaku.Profiles, reads .ini profiles from `profiles\` and
+  `profiles\user\` (which wins). It matches them by the files on the
+  disks, not the image names, and puts the profile's rules in front.
+  Pirates' profile gives it a save disk and lists the prompts it prints
+  ("GAME SAVE DISK", "A FORMATTED DISK", "SIDE 1", "SIDE 2"). A
+  self-documenting template, `--files` (each file's checksum, for
+  `[Match]`) and `--profile=FILE|none` go with it. See
+  [profiles.md](developer/profiles.md).
 - Not done (later, if games need them): swapping disks by sector ID for
   loaders that bypass AMSDOS, and disk hotkeys.
 
