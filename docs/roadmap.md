@@ -205,7 +205,8 @@ files, the repeated-open rule), the AMSDOS traps, `.m3u` playlists with
 - Elite, Laser Squad and Lords of Midnight save and reload games through
   `saves\`
 
-**Progress (2026-11-22):** built; hands-on checks to do.
+**Progress (2026-11-23):** done. Every check above passed by hand. One gap
+remains: Pirates' save disk (below).
 - Done: the file store, holding every readable file from every disk. It
   covers shared and disk-specific files, the current disk, the extension
   order, the repeated-open rule and saves first. See
@@ -248,8 +249,9 @@ files, the repeated-open rule), the AMSDOS traps, `.m3u` playlists with
   and its no key is J.
 - Done: `--log-files` prints each file opened or saved, and each disk
   change.
-- To check by hand: saving and reloading in Laser Squad and Lords of
-  Midnight in the window.
+- Done: checked by hand. Laser Squad and Lords of Midnight save and load
+  back through `saves\<name>\disks\`. Pirates changes to side 2 and plays
+  on.
 - Done: Pirates' freeze after side 2. The open trap wrote the file's
   header into the caller's 2K buffer. Pirates passes the screen (&C000) or
   its BASIC variables (&0985) as that buffer, because it reads files whole,
