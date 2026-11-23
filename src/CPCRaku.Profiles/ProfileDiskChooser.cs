@@ -12,9 +12,12 @@ namespace CPCRaku.Profiles;
 /// (which must read the disk that's in, even a blank save disk). There's no
 /// repeated-open rule: a game that asks for disks by name checks the same
 /// disk again on purpose, after a menu say. Other files, only on another
-/// disk, go to the standard rules.</item>
-/// <item>With <c>next disk on any press</c>: a press, then a check of a small
-/// file that's different on each disk, puts in the next disk that has it.</item>
+/// disk, go to the standard rules. Prompts work the same way when the game
+/// reads or writes a sector itself.</item>
+/// <item>With <c>next disk on any press</c>: a press, then a check of which
+/// disk is in, puts in the next disk. The check is either a small file
+/// that's different on each disk (the next disk that has it), or the game
+/// reading the disk's directory itself (the next disk).</item>
 /// </list>
 /// </summary>
 /// <remarks>See docs/developer/profiles.md.</remarks>
@@ -27,11 +30,7 @@ public sealed class ProfileDiskChooser(GameProfile profile) : IDiskChooser
 
     public DiskChoice Choose(DiskRequest request)
     {
-        if (request.PlayerPressed && Profile.LatestPrompt(request.Printed) is { } prompt)
-        {
-            int? disk = prompt.Disk is { } n ? (n <= request.GameDisks ? n - 1 : null) : request.SaveDisk;
-            if (disk is { } d) return DiskChoice.Insert(d, $"the game asked for {prompt.Describe()}");
-        }
+        if (request.PlayerPressed && Asked(request.Printed, request.GameDisks, request.SaveDisk) is { } asked) return asked;
 
         if (Profile.NextDiskOnAnyPress && request.PlayerPressed && !request.ForWriting && DiskCheck(request) is { } check)
         {
@@ -42,6 +41,24 @@ public sealed class ProfileDiskChooser(GameProfile profile) : IDiskChooser
         if (Profile.Prompts.Count > 0 && (request.ForWriting || request.OnCurrentDisk || DiskCheck(request) is not null))
             return DiskChoice.Keep;
         return DiskChoice.Pass;
+    }
+
+    public DiskChoice ChooseForSector(SectorRequest request)
+    {
+        if (request.PlayerPressed && Asked(request.Printed, request.GameDisks, request.SaveDisk) is { } asked) return asked;
+
+        if (Profile.NextDiskOnAnyPress && request.PlayerPressed && request.DirectoryRead)
+            return DiskChoice.Insert((request.CurrentDisk + 1) % request.Disks, "the directory was read after a key press");
+
+        return DiskChoice.Pass;
+    }
+
+    /// <summary>The disk the last prompt printed asks for, if it's one there is.</summary>
+    private DiskChoice? Asked(string printed, int gameDisks, int? saveDisk)
+    {
+        if (Profile.LatestPrompt(printed) is not { } prompt) return null;
+        int? disk = prompt.Disk is { } n ? (n <= gameDisks ? n - 1 : null) : saveDisk;
+        return disk is { } d ? DiskChoice.Insert(d, $"the game asked for {prompt.Describe()}") : null;
     }
 
     /// <summary>

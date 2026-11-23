@@ -150,6 +150,20 @@ public sealed class AmsdosTraps
         return true;
     }
 
+    /// <summary>
+    /// Called as the disk controller starts a read or write of drive A that
+    /// the software asked for itself (or AMSDOS did, for a call left to it).
+    /// The store's choosers may change the disk first. The player's presses
+    /// and the text printed count from here afresh, as after a file opened.
+    /// </summary>
+    public void BeforeSectorAccess(Storage.SectorAccess access)
+    {
+        if (access.Drive != 0) return;
+        Store.ChooseForSector(access.Cylinder, access.Head, access.SectorId, access.Write, Context);
+        _pressesAtLastCall = _machine.Keyboard.PlayerPresses;
+        _printed.Clear();
+    }
+
     /// <summary>Keeps a character the game printed, for reading disk prompts.</summary>
     private void NotePrinted(char c)
     {

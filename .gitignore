@@ -1,6 +1,8 @@
 # Project rule: any file or directory whose name starts with "_" stays local
 # (reference docs, example software, scratch material).
 _*
+# ...except the profile template, which ships (the "_" keeps it from being read as a profile).
+!profiles/_template.ini
 
 # .NET build output
 bin/

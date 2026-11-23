@@ -2,6 +2,12 @@ using CPCRaku.Core.Media;
 
 namespace CPCRaku.Core.Storage;
 
+/// <summary>A sector read or write the disk controller is about to do.</summary>
+/// <param name="Drive">0 for drive A, 1 for B.</param>
+/// <param name="Cylinder">The cylinder the drive's head is on.</param>
+/// <param name="SectorId">The sector ID asked for (R).</param>
+public readonly record struct SectorAccess(int Drive, int Cylinder, int Head, byte SectorId, bool Write);
+
 /// <summary>
 /// The NEC µPD765A floppy disk controller, as wired in the CPC 6128: two
 /// drives (only the US0 line is connected, so drives 2 and 3 are 0 and 1),
@@ -61,6 +67,13 @@ public sealed class Fdc765
 
     /// <summary>If set, receives each command and result as hex bytes, for debugging.</summary>
     public Action<string>? Trace { get; set; }
+
+    /// <summary>
+    /// Called as a read, write or scan starts, before the sector is looked
+    /// for: the drive, the cylinder its head is on, the head, the sector ID
+    /// asked for, and true for a write. It may change the disk in the drive.
+    /// </summary>
+    public Action<SectorAccess>? BeforeTransfer { get; set; }
 
     /// <summary>The motor line, shared by both drives (port &amp;FA7E bit 0).</summary>
     public bool MotorOn
@@ -228,6 +241,7 @@ public sealed class Fdc765
         _eot = _command[6]; _dtl = _command[8];
         _sectorsLeft = _eot;
 
+        BeforeTransfer?.Invoke(new SectorAccess(_drive, Drive.Cylinder, _head, _r, op is Op.WriteData or Op.WriteDeleted));
         if (!Drive.Ready) { Finish(St0Abnormal | St0NotReady, 0, 0); return; }
         if (op == Op.ReadTrack) StartReadTrack();
         else NextSector();

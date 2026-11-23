@@ -148,6 +148,7 @@ public sealed class CpcMachine : IIoBus
         Files = new AmsdosTraps(this, store);
         InsertDisk(0, store.Disks[store.CurrentDisk]);
         store.CurrentDiskChanged += disk => InsertDisk(0, store.Disks[disk]);
+        Fdc.BeforeTransfer = Files.BeforeSectorAccess;
         Cpu.PreStep = Files.TryHandle;
         return Files;
     }

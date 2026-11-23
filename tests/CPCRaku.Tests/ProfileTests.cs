@@ -294,4 +294,37 @@ public class ProfileDiskChooserTests
         Assert.Equal(9, store.Open(AmsdosName.Parse("PICK.BAS")!, context: new OpenContext(true, ""))!.Data[0]);   // not a disk check: too big
         Assert.Equal(0, store.CurrentDisk);
     }
+
+    [Fact]
+    public void Next_disk_on_any_press_goes_round_the_disks_when_the_directory_is_read()
+    {
+        var store = PiratesDisks();
+        store.Choosers[0] = new ProfileDiskChooser(new GameProfile { Name = "Press", Path = "press.ini", NextDiskOnAnyPress = true });
+        var pressed = new OpenContext(true, "");
+
+        store.ChooseForSector(0, 0, 0xC1, false, default);   // no press
+        Assert.Equal(0, store.CurrentDisk);
+        store.ChooseForSector(10, 0, 0x71, false, pressed);  // not the directory
+        store.ChooseForSector(0, 0, 0xC1, true, pressed);    // a write
+        Assert.Equal(0, store.CurrentDisk);
+
+        store.ChooseForSector(0, 0, 0xC1, false, pressed);
+        Assert.Equal(1, store.CurrentDisk);
+        store.ChooseForSector(0, 0, 0xC1, false, pressed);
+        Assert.Equal(2, store.CurrentDisk);
+        store.ChooseForSector(0, 0, 0xC1, false, pressed);
+        Assert.Equal(0, store.CurrentDisk);
+    }
+
+    [Fact]
+    public void A_prompt_puts_in_its_disk_before_the_game_reads_a_sector()
+    {
+        var store = PiratesDisks();
+        store.ChooseForSector(10, 0, 0xC5, false, new OpenContext(false, "INSERT GAME DISK SIDE 2"));
+        Assert.Equal(0, store.CurrentDisk);   // not answered yet
+        store.ChooseForSector(10, 0, 0xC5, false, new OpenContext(true, "INSERT GAME DISK SIDE 2"));
+        Assert.Equal(1, store.CurrentDisk);
+        store.ChooseForSector(10, 0, 0xC5, true, new OpenContext(true, "A FORMATTED DISK"));
+        Assert.Equal(2, store.CurrentDisk);
+    }
 }

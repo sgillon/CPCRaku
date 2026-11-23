@@ -82,7 +82,12 @@ and `--profile=none` none. The console says which profile is in use.
   control codes as spaces, capitals, and runs of spaces as one. A prompt
   for a disk there isn't (no save disk, say) is ignored. This works when
   the game opens a file for writing too, so a game that asks for its save
-  disk and then saves straight away saves to the save disk.
+  disk and then saves straight away saves to the save disk. It works when
+  the game reads or writes a sector with its own disk code, too.
+
+  Only text printed through the firmware (TXT OUTPUT, as BASIC's `PRINT`
+  uses) is seen. Many games draw their own lettering, and their prompts
+  can't be read this way. The Pawn is one.
 - **Otherwise, with prompts listed**, the disk stays in for:
   - a file on it
   - a file being written
@@ -94,9 +99,12 @@ and `--profile=none` none. The console says which profile is in use.
   by name checks the same disk again on purpose, so the repeated-open rule
   is off. Other files, only on another disk, go on to the standard rules.
 - **Next disk on any press.** A press, then a disk check, puts in the next
-  disk that has the file. This is for games that draw their own "insert
-  disk 2, press fire" prompts, which aren't printed through the firmware,
-  so `[Prompts]` can't see them.
+  disk. This is for games that draw their own "insert disk 2, press fire"
+  prompts, which `[Prompts]` can't see. There are two kinds of check:
+  - opening a disk check file: the next disk that has it
+  - reading the directory with the game's own disk code (see
+    [file-layer.md](file-layer.md), "Sector reads and writes"): the next
+    disk, round to the first after the last
 
 With the save disk in, writes go to AMSDOS, which writes them to the save
 disk through the emulated drive (see [file-layer.md](file-layer.md),
@@ -121,6 +129,22 @@ a save disk. Its saves go like this:
 
 Without its profile, Pirates still runs: each disk check takes two presses
 (the repeated-open rule), but saving doesn't work.
+
+## The Pawn
+
+The Pawn shows another way of changing disks. Side 1 holds the program,
+which AMSDOS loads. Side 2's data is in sectors &71 to &79, which AMSDOS
+can't read, so the game reads them with its own disk code. It draws
+"Please insert the Pawn disk side 2 and press a key" itself, so a
+`[Prompts]` line for it does nothing. After the key, it reads side 2's
+directory (track 0, sectors &C1 to &C4), and asks again if the disk is
+wrong.
+
+`next disk on any press = yes` covers this: the key, then the directory
+read, puts side 2 in. In play the game doesn't read the directory again,
+so typed commands don't change the disk. It saves and restores games
+through AMSDOS, after "Please insert your saved games disk. Press return.",
+so they go to `saves\` like any file and no disk changes.
 
 ## Adding a profile
 

@@ -1,9 +1,10 @@
 namespace CPCRaku.Core.Files;
 
 /// <summary>
-/// Decides which disk is in drive A when a game opens a file: stands in for
-/// the player changing disks. The <see cref="FileStore"/> asks its choosers
-/// in turn, and the first that doesn't pass decides.
+/// Decides which disk is in drive A when a game opens a file, or reads or
+/// writes a sector itself: stands in for the player changing disks. The
+/// <see cref="FileStore"/> asks its choosers in turn, and the first that
+/// doesn't pass decides.
 /// </summary>
 /// <remarks>
 /// The core has one, <see cref="StandardDiskChooser"/>, with the rules every
@@ -12,8 +13,42 @@ namespace CPCRaku.Core.Files;
 /// </remarks>
 public interface IDiskChooser
 {
+    /// <summary>A file is being opened.</summary>
     DiskChoice Choose(DiskRequest request);
+
+    /// <summary>The software is about to read or write a sector itself, with the disk controller.</summary>
+    DiskChoice ChooseForSector(SectorRequest request) => DiskChoice.Pass;
 }
+
+/// <summary>
+/// The software reading or writing a sector of drive A itself, with the disk
+/// controller, and what's happened since the last file opened or sector read.
+/// </summary>
+/// <param name="Cylinder">The cylinder the drive's head is on.</param>
+/// <param name="SectorId">The sector ID asked for.</param>
+/// <param name="Write">True for a write.</param>
+/// <param name="DirectoryRead">
+/// True if it reads the directory of the disk in drive A (its first four
+/// sectors), as software does to see which disk is in.
+/// </param>
+/// <param name="CurrentDisk">The disk in drive A: an index into the store's disks.</param>
+/// <param name="Disks">How many disks there are, the save disk (if any) included.</param>
+/// <param name="SaveDisk">The save disk's index, or null if there's no save disk.</param>
+/// <param name="GameDisks">How many of the game's own disks there are.</param>
+/// <param name="PlayerPressed">True if the player has pressed a key or fire since the last file opened or sector read.</param>
+/// <param name="Printed">What the game printed through the firmware since then.</param>
+public sealed record SectorRequest(
+    int Cylinder,
+    int Head,
+    byte SectorId,
+    bool Write,
+    bool DirectoryRead,
+    int CurrentDisk,
+    int Disks,
+    int? SaveDisk,
+    int GameDisks,
+    bool PlayerPressed,
+    string Printed);
 
 /// <summary>A file the game is opening, and what's happened since it last opened one.</summary>
 /// <param name="Name">The name asked for. Without an extension, AMSDOS tries blank, BAS and BIN.</param>
@@ -86,10 +121,13 @@ public readonly record struct DiskChoice(DiskChoiceKind Kind, int Disk = -1, str
 /// <item>A file that isn't on the disk that's in puts in the first disk that
 /// has it.</item>
 /// </list>
-/// Files being written leave the disk where it is.
+/// Files being written leave the disk where it is, and so does software
+/// reading or writing sectors itself.
 /// </summary>
 public sealed class StandardDiskChooser : IDiskChooser
 {
+    public DiskChoice ChooseForSector(SectorRequest request) => DiskChoice.Keep;
+
     public DiskChoice Choose(DiskRequest request)
     {
         if (request.ForWriting || request.Saved) return DiskChoice.Keep;

@@ -226,12 +226,44 @@ public class FileStoreTests
     private sealed class FixedChooser(DiskChoice choice) : IDiskChooser
     {
         public List<DiskRequest> Requests { get; } = [];
+        public List<SectorRequest> SectorRequests { get; } = [];
 
         public DiskChoice Choose(DiskRequest request)
         {
             Requests.Add(request);
             return choice;
         }
+
+        public DiskChoice ChooseForSector(SectorRequest request)
+        {
+            SectorRequests.Add(request);
+            return choice;
+        }
+    }
+
+    [Fact]
+    public void Sector_reads_go_to_the_choosers_marked_if_they_read_the_directory()
+    {
+        var store = new FileStore([DiskBuilder.AmsdosData(), DiskBuilder.AmsdosData()]);
+        var chooser = new FixedChooser(DiskChoice.Pass);
+        store.Choosers.Insert(0, chooser);
+
+        store.ChooseForSector(0, 0, 0xC1, false, new OpenContext(true, "HELLO"));
+        store.ChooseForSector(0, 0, 0xC4, false, default);
+        store.ChooseForSector(0, 0, 0xC5, false, default);     // past the directory
+        store.ChooseForSector(10, 0, 0xC1, false, default);    // another track
+        store.ChooseForSector(0, 0, 0xC1, true, default);      // a write
+
+        Assert.Equal([true, true, false, false, false], chooser.SectorRequests.Select(r => r.DirectoryRead));
+        var first = chooser.SectorRequests[0];
+        Assert.True(first.PlayerPressed);
+        Assert.Equal("HELLO", first.Printed);
+        Assert.Equal(2, first.Disks);
+        Assert.Equal(0, store.CurrentDisk);   // the standard rules keep the disk
+
+        store.Choosers[0] = new FixedChooser(DiskChoice.Insert(1, "testing"));
+        store.ChooseForSector(5, 0, 0x71, false, default);
+        Assert.Equal(1, store.CurrentDisk);
     }
 
     [Fact]
@@ -553,6 +585,32 @@ public class AmsdosTrapsTests
         Type(machine, "LOAD\"nope\"\n", 100);
         Assert.True(machine.Fdc.CommandsExecuted > diskCommands);   // AMSDOS read the directory itself
         Assert.True(machine.HasWaitedForKey);                       // and BASIC is back at Ready
+    }
+
+    [Fact]
+    public void A_profile_can_change_disk_when_the_software_reads_the_directory_itself()
+    {
+        var store = new FileStore([DiskBuilder.AmsdosData(("ONE.BIN", DiskBuilder.Filled(10, 1))),
+                                   DiskBuilder.AmsdosData(("TWO.BIN", DiskBuilder.Filled(10, 2)))]);
+        store.Choosers.Insert(0, new ProfileDiskChooser(GameProfile.Parse("""
+            [Match]
+            ONE.BIN
+            [Disk Changes]
+            next disk on any press = yes
+            """, "press.ini", message => Assert.Fail(message))));
+        var machine = Boot(store);
+
+        Type(machine, "CAT\n", 100);    // AMSDOS reads the directory, with no press
+        Assert.Equal(0, store.CurrentDisk);
+        Assert.Same(store.Disks[0], machine.Fdc!.Drives[0].Disk);
+
+        PressFire(machine);
+        Type(machine, "CAT\n", 100);    // a press, then a directory read: the next disk
+        Assert.Equal(1, store.CurrentDisk);
+        Assert.Same(store.Disks[1], machine.Fdc.Drives[0].Disk);
+
+        Type(machine, "CAT\n", 100);    // the press is used up
+        Assert.Equal(1, store.CurrentDisk);
     }
 
     private static void PressFire(CpcMachine machine)

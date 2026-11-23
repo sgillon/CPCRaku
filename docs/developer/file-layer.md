@@ -99,10 +99,31 @@ Anything more particular to a game, such as reading its prompts or giving
 it a save disk, comes from its **profile**. A profile's chooser goes in
 front of the standard one. See [profiles.md](profiles.md).
 
+#### Sector reads and writes
+
+Some games read their data with disk code of their own, not through
+AMSDOS. The Pawn's side 2, for instance, has sectors &71 to &79 that
+AMSDOS can't read. Before each read, write or scan of drive A, the disk
+controller calls `Fdc765.BeforeTransfer`. The traps pass this on to the
+store (`FileStore.ChooseForSector`), which asks the choosers again with a
+`SectorRequest`:
+- the cylinder, head and sector ID, and whether it's a write
+- whether it reads the directory: the first four sectors of the
+  directory track (&C1–&C4 on track 0 for a data disk, &41–&44 on track
+  2 for a system disk)
+- the disks, and the player's presses and printed text since the last file
+  opened or sector read
+
+AMSDOS's own disk access (for calls left to it) goes the same way. The
+standard rules keep the disk for every sector request, so only a profile
+changes disk here. Once the choosers have answered, presses and printed
+text count afresh. Without that, one press would change disk again on the
+next read.
+
 ### Not yet done
 
 - Swapping by sector ID, for loaders that read sectors from the other
-  side without going through AMSDOS.
+  side without first reading its directory.
 - Hotkeys to change disk by hand.
 
 ## The traps

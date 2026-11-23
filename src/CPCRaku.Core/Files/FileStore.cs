@@ -226,6 +226,32 @@ public sealed class FileStore
         }
     }
 
+    /// <summary>
+    /// Lets the <see cref="Choosers"/> decide which disk is in before the
+    /// software reads or writes a sector of drive A itself.
+    /// </summary>
+    /// <param name="cylinder">The cylinder the drive's head is on.</param>
+    /// <param name="sectorId">The sector ID asked for.</param>
+    public void ChooseForSector(int cylinder, int head, byte sectorId, bool write, OpenContext context)
+    {
+        var format = AmsdosDirectory.FormatOf(Disks[_currentDisk]);
+        bool directory = !write && head == 0 && format switch
+        {
+            DiskFormat.Data => cylinder == 0 && sectorId is >= 0xC1 and <= 0xC4,
+            DiskFormat.System => cylinder == 2 && sectorId is >= 0x41 and <= 0x44,
+            _ => false,
+        };
+        var request = new SectorRequest(cylinder, head, sectorId, write, directory, _currentDisk, Disks.Count, SaveDisk,
+            GameDisks, context.PlayerPressed, context.Printed);
+        foreach (var chooser in Choosers)
+        {
+            var choice = chooser.ChooseForSector(request);
+            if (choice.Kind == DiskChoiceKind.Pass) continue;
+            if (choice.Kind == DiskChoiceKind.Insert) SwapTo(choice.Disk, choice.Reason ?? "chosen");
+            return;
+        }
+    }
+
     private StoredFile? Find(int user, AmsdosName name)
     {
         if (SaveDiskIn)
