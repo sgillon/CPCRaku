@@ -346,9 +346,23 @@ position, side changes and rewinds, and the 464 and 464 + DDI-1 models.
   side 2, then waits for SPACE, by which time side B had played past its
   first block. Now a side that goes in by itself waits until the CPC reads
   the tape with interrupts off.
-- To do: check Gauntlet by hand; rewinds (if a game needs one); the
-  464 + DDI-1.
-- Tests: 318.
+- Checked by hand: Gauntlet loads its level from side B.
+- Done: the 464 + DDI-1 (`--model=464ddi1`): the 464 with AMSDOS and the
+  6128's disk controller, but 64K. A plain 464 given a disk gets one.
+  Tapes on it start with `|TAPE`, as on the 6128. Headless runs of ten
+  sample disks: nine reach their title screens, and Gauntlet's disk says
+  "128K only", as it should. Pirates needs a 6128 too. Football Manager
+  and both sides of A.P.B. load from tape.
+- Done: noticing software on a 464 that needs a 6128 (see
+  [system-overview.md](developer/system-overview.md#software-that-needs-a-6128)).
+  A call to a 6128-only firmware routine is a sure sign; switching in the
+  extra memory is a hint. Pirates is caught by the first, and Gauntlet's
+  disk and Switchblade by the second. When it's sure, the game starts
+  again on the 6128 by itself; when it's a hint, a notice in the window
+  says the game may need a 6128. No sample tape (all 464 games) sets
+  either off. Notices are the start of the clearer messages.
+- To do: rewinds, if a game needs one. None of the samples has.
+- Tests: 340.
 
 ## v0.6: protection and swapping
 

@@ -58,6 +58,12 @@ public sealed class CpcMemory : IMemory
 
     public bool Has128K => _ram.Length == 8;
 
+    /// <summary>
+    /// Called when software chooses a RAM configuration other than 0 on a 64K
+    /// machine, which ignores it: a sign it wants a 6128's extra 64K.
+    /// </summary>
+    public Action? ExtraMemoryIgnored { get; set; }
+
     /// <summary>Installs an upper ROM. ROM 0 (BASIC) must be present: it answers for any number nothing else does.</summary>
     public void InstallUpperRom(int number, byte[] rom)
     {
@@ -90,7 +96,11 @@ public sealed class CpcMemory : IMemory
 
     public void SetRamConfiguration(int configuration)
     {
-        if (!Has128K) return;
+        if (!Has128K)
+        {
+            if ((configuration & 7) != 0) ExtraMemoryIgnored?.Invoke();
+            return;
+        }
         RamConfiguration = configuration & 7;
         Remap();
     }

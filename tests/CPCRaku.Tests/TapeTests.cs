@@ -229,6 +229,7 @@ public class TapeTests
     [Theory]
     [InlineData(CpcModel.Cpc6128)]
     [InlineData(CpcModel.Cpc464)]
+    [InlineData(CpcModel.Cpc464Ddi1)]
     public void A_firmware_file_loads_from_the_tape_at_once(CpcModel model)
     {
         var tape = MarkerTape();
@@ -340,6 +341,7 @@ public class TapeTests
     [Theory]
     [InlineData(CpcModel.Cpc6128, null, "|TAPE\nRUN\"\n")]
     [InlineData(CpcModel.Cpc464, null, "RUN\"\n")]
+    [InlineData(CpcModel.Cpc464Ddi1, null, "|TAPE\nRUN\"\n")]
     [InlineData(CpcModel.Cpc464, "game", "RUN\"GAME\n")]
     [InlineData(CpcModel.Cpc6128, "none", null)]
     public void A_tape_starts_with_RUN(CpcModel model, string? run, string? expected)

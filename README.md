@@ -1,6 +1,6 @@
 # CPCRaku
 
-An emulator for the Amstrad CPC 6128 and CPC 464, written in C# / .NET 10
+An emulator for the Amstrad CPC 6128 and CPC 464 (with or without the DDI-1 disk interface), written in C# / .NET 10
 with SDL3, for Windows and Linux.
 
 **The objective: to make using the Amstrad CPC as much like using a console
@@ -50,7 +50,8 @@ CPCRaku side1.dsk side2.dsk   both disks, side 1 in drive A
 CPCRaku game.cdt           start the tape (or "sideA.cdt sideB.cdt")
 CPCRaku game.m3u           the disks the playlist lists
 CPCRaku game.dsk --run=none   just boot, with game.dsk in drive A
-CPCRaku --model=464        the CPC 464
+CPCRaku --model=464        the CPC 464 (given a disk, it gets the DDI-1;
+                           a game that needs a 6128 starts again on one)
 CPCRaku --sdl-test         check the window, sound, keyboard and gamepads
 CPCRaku --about            ROM copyright notice and ROM check
 CPCRaku --help             every option

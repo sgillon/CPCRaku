@@ -374,7 +374,8 @@ Against the samples:
 The run command is `RUN"<name>`. It works for both BASIC programs and
 binary files, so the file's type doesn't matter.
 
-**Tape:** `RUN"` on the 464. On the 6128, `|TAPE` and then `RUN"`.
+**Tape:** `RUN"` on the 464. On the 6128 and the 464 + DDI-1, `|TAPE` and
+then `RUN"`.
 
 **How it's typed.** After reset, the emulator runs at full speed until
 the firmware is waiting for a key at the `Ready` prompt. It detects this

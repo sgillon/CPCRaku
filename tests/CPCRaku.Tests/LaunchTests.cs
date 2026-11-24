@@ -152,6 +152,7 @@ public class AutoStarterTests
     [Theory]
     [InlineData(CpcModel.Cpc6128)]
     [InlineData(CpcModel.Cpc464)]
+    [InlineData(CpcModel.Cpc464Ddi1)]
     public void Notices_the_Ready_prompt(CpcModel model)
     {
         var machine = TestMachines.Create(model);

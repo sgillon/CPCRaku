@@ -13,7 +13,7 @@ namespace CPCRaku;
 internal static unsafe class Program
 {
     private const string Usage = """
-        CPCRaku - an Amstrad CPC 6128 and 464 emulator.
+        CPCRaku - an Amstrad CPC 6128 and 464 (with or without a DDI-1) emulator.
 
         Early development: CPCRaku starts the software on a disk or tape by
         itself, and loads its files instantly from any of its disks. Tapes
@@ -36,7 +36,11 @@ internal static unsafe class Program
           CPCRaku --help
 
         Options:
-          --model=6128|464      The machine (default 6128).
+          --model=6128|464|464ddi1
+                                The machine (default 6128). 464ddi1 is the
+                                464 with the DDI-1 disk interface; a plain
+                                464 given a disk gets one. Software that
+                                needs a 6128 starts again on one.
           --run=FILE|cpm|none   What to start: a file on the disk, CP/M, or
                                 nothing (just boot). Chosen automatically if
                                 left out.
@@ -139,7 +143,7 @@ internal static unsafe class Program
         if (headless) _consoleOnly = true;
 
         MediaSet? media = null;
-        AutoStarter? autoStart = null;
+        Func<CpcModel, AutoStartChoice>? chooseStart = null;
         DiskSaves? diskSaves = null;
         GameProfile? profile = null;
         int? saveDisk = null;
@@ -184,7 +188,11 @@ internal static unsafe class Program
                 }
             }
             if (model == CpcModel.Cpc464 && media.Disks.Count > 0)
-                return Fail("The CPC 464 has no disk drive, so it can't use a disk image. Leave out --model=464.");
+            {
+                // 464 owners played disks through the DDI-1: plug one in.
+                model = CpcModel.Cpc464Ddi1;
+                Console.WriteLine("Model: the 464 has no disk drive, so it gets the DDI-1 disk interface for the disk.");
+            }
 
             var gameDisks = media.Disks.Take(saveDisk ?? media.Disks.Count).ToList();
             if (gameDisks.Count > 1)
@@ -192,28 +200,31 @@ internal static unsafe class Program
             if (media.Tapes.Count > 1)
                 Console.WriteLine($"Tapes: {string.Join(", ", media.Tapes.Select((t, i) => $"{i + 1} {t.Name}"))}.");
             foreach (var warning in media.Tapes.SelectMany(t => t.Tape.Warnings)) Console.Error.WriteLine(warning);
-            var choice = media.Disks.Count > 0
-                ? AutoStart.Choose(media.Disks[0].Disk, media.Disks[0].Name, run)
-                : AutoStart.ChooseForTape(model, run);
+            // Chosen again if the software has to start again on the 6128:
+            // a tape needs |TAPE there.
+            var startMedia = media;
+            var startRun = run;
+            chooseStart = m => startMedia.Disks.Count > 0
+                ? AutoStart.Choose(startMedia.Disks[0].Disk, startMedia.Disks[0].Name, startRun)
+                : AutoStart.ChooseForTape(m, startRun);
+            var choice = chooseStart(model);
             Console.WriteLine(choice.Command is null
                 ? $"Autostart: nothing ({choice.Reason})."
                 : $"Autostart: {choice.Command.TrimEnd().Replace("\n", " then ")} ({choice.Reason}).");
-            if (choice.Command is not null) autoStart = new AutoStarter(choice.Command);
         }
 
-        CpcMachine machine;
-        try
+        // A machine of the given model with the media in, and its autostart.
+        (CpcMachine, AutoStarter?) Start(CpcModel startModel)
         {
-            var roms = SystemRoms.Load(Path.Combine(AppContext.BaseDirectory, "roms"), model, Console.Error.WriteLine);
-            machine = new CpcMachine(model, roms);
+            var roms = SystemRoms.Load(Path.Combine(AppContext.BaseDirectory, "roms"), startModel, Console.Error.WriteLine);
+            var machine = new CpcMachine(startModel, roms);
             machine.InstantTape = traps;
             if (media is not null && media.Tapes.Count > 0)
             {
-                var tapeMachine = machine;
                 machine.UseTapes(media.Tapes.Select(t => t.Tape).ToList());
                 machine.TapeChanged += tape =>
-                    Console.WriteLine($"[frame {tapeMachine.Frame}] Tape {tape + 1} in: {media.Tapes[tape].Name}.");
-                if (logFiles) machine.Cassette.Trace = line => Console.WriteLine($"[frame {tapeMachine.Frame}] {line}");
+                    Console.WriteLine($"[frame {machine.Frame}] Tape {tape + 1} in: {media.Tapes[tape].Name}.");
+                if (logFiles) machine.Cassette.Trace = line => Console.WriteLine($"[frame {machine.Frame}] {line}");
             }
             if (media is { Disks.Count: > 0 } && traps)
             {
@@ -223,22 +234,30 @@ internal static unsafe class Program
                 files.Warn = Console.Error.WriteLine;
                 if (logFiles)
                 {
-                    var logged = machine;
-                    files.Trace = line => Console.WriteLine($"[frame {logged.Frame}] {line}");
-                    store.Log = line => Console.WriteLine($"[frame {logged.Frame}] {line}");
+                    files.Trace = line => Console.WriteLine($"[frame {machine.Frame}] {line}");
+                    store.Log = line => Console.WriteLine($"[frame {machine.Frame}] {line}");
                 }
             }
             else if (media is { Disks.Count: > 0 }) machine.InsertDisk(0, media.Disks[0].Disk);
+
+            if (diskSaves is not null) machine.FrameCompleted = () => diskSaves.Update(machine.Fdc?.CommandsExecuted ?? 0);
+            string? command = chooseStart?.Invoke(startModel).Command;
+            return (machine, command is null ? null : new AutoStarter(command));
+        }
+
+        GameSession session;
+        try
+        {
+            session = new GameSession(Start) { RealTime = !headless, Log = Console.WriteLine }.Begin(model);
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException)
         {
             return Fail(ex.Message);
         }
 
-        if (diskSaves is not null) machine.FrameCompleted = () => diskSaves.Update(machine.Fdc?.CommandsExecuted ?? 0);
         int result = headless
-            ? HeadlessMode.Run(machine, autoStart, frames < 0 ? 250 : frames, screenshotPath, wavPath, typeText, typeAt)
-            : RunWindow(machine, autoStart, scale, Math.Max(frames, 0), screenshotPath, typeText, typeAt);
+            ? HeadlessMode.Run(session, frames < 0 ? 250 : frames, screenshotPath, wavPath, typeText, typeAt)
+            : RunWindow(session, scale, Math.Max(frames, 0), screenshotPath, typeText, typeAt);
         diskSaves?.Save();   // anything written in the last second
         return result;
     }
@@ -303,14 +322,14 @@ internal static unsafe class Program
         return result.ToString();
     }
 
-    private static int RunWindow(CpcMachine machine, AutoStarter? autoStart, int scale, long frames, string? screenshotPath,
+    private static int RunWindow(GameSession session, int scale, long frames, string? screenshotPath,
         string? typeText, long typeAt)
     {
         if (!SDL_Init(SDL_InitFlags.SDL_INIT_VIDEO | SDL_InitFlags.SDL_INIT_AUDIO | SDL_InitFlags.SDL_INIT_GAMEPAD))
             return Fail(SdlError.From(nameof(SDL_Init)).Message);
         try
         {
-            return WindowMode.Run(machine, autoStart, scale, frames, screenshotPath, typeText, typeAt);
+            return WindowMode.Run(session, scale, frames, screenshotPath, typeText, typeAt);
         }
         catch (Exception ex)
         {
@@ -374,6 +393,7 @@ internal static unsafe class Program
     {
         "6128" => CpcModel.Cpc6128,
         "464" => CpcModel.Cpc464,
+        "464ddi1" or "464+ddi1" or "464-ddi1" => CpcModel.Cpc464Ddi1,
         _ => null,
     };
 

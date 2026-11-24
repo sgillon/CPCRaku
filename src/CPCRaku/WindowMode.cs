@@ -22,6 +22,9 @@ namespace CPCRaku;
 /// time is unchanged, so the software can't tell). While the tape motor runs,
 /// it also runs as fast as it can, showing the picture but not playing the
 /// sound.</para>
+/// <para>If the software has to start again on a 6128 (see
+/// <see cref="GameSession"/>), the new machine takes over in the same
+/// window, and any notice for the player is drawn over the picture.</para>
 /// </remarks>
 internal static unsafe class WindowMode
 {
@@ -34,17 +37,19 @@ internal static unsafe class WindowMode
     private const ulong WarpSliceNs = 15_000_000;
 
     /// <param name="maxFrames">Stop after this many frames (0 = run until quit).</param>
-    public static int Run(CpcMachine machine, AutoStarter? autoStart, int scale, long maxFrames, string? screenshotPath,
+    public static int Run(GameSession session, int scale, long maxFrames, string? screenshotPath,
         string? typeText, long typeAt)
     {
-        string model = machine.Model == CpcModel.Cpc464 ? "464" : "6128";
-        using var video = new SdlVideo($"CPCRaku - CPC {model}", Screen.Width, Screen.Height, Screen.Width, Screen.DisplayHeight, scale);
+        var machine = session.Machine;
+        var autoStart = session.AutoStart;
+        using var video = new SdlVideo(Title(machine), Screen.Width, Screen.Height, Screen.Width, Screen.DisplayHeight, scale);
         using var pads = new SdlGamepads();
         using var audio = OpenAudio();
         var samples = new float[SamplesPerFrame * 4 * SdlAudio.Channels];
         var keyboard = new SdlKeyboard();
         var black = new FrameBuffer(Screen.Width, Screen.Height);
         Array.Fill(black.Pixels, 0xFF000000u);
+        var withNotice = new FrameBuffer(Screen.Width, Screen.Height);
         SDL_StartTextInput(video.Window);
 
         bool quit = false;
@@ -78,6 +83,13 @@ internal static unsafe class WindowMode
             quitHeld = comboDown ? quitHeld + 1 : 0;
             if (quitHeld >= QuitHoldFrames) quit = true;
 
+            if (session.RestartIfNeeded())
+            {
+                machine = session.Machine;
+                autoStart = session.AutoStart;
+                video.SetTitle(Title(machine));
+            }
+
             if (autoStart?.Hidden == true)
             {
                 // Starting: run flat out behind a black screen, ignoring the
@@ -91,7 +103,7 @@ internal static unsafe class WindowMode
                     machine.Ay.ReadSamples(samples);
                 }
                 while (autoStart.Hidden && SDL_GetTicksNS() < sliceEnd && !(maxFrames > 0 && machine.Frame >= maxFrames));
-                video.Present(autoStart.Hidden ? black : machine.Picture);
+                video.Present(session.Picture(autoStart.Hidden ? black : machine.Picture, withNotice));
                 if (!autoStart.Hidden) nextFrame = SDL_GetTicksNS();
                 if (maxFrames > 0 && machine.Frame >= maxFrames) quit = true;
                 continue;
@@ -112,14 +124,14 @@ internal static unsafe class WindowMode
                     machine.Ay.ReadSamples(samples);
                 }
                 while (TapeLoading(machine) && SDL_GetTicksNS() < sliceEnd && !(maxFrames > 0 && machine.Frame >= maxFrames));
-                video.Present(machine.Picture);
+                video.Present(session.Picture(machine.Picture, withNotice));
                 nextFrame = SDL_GetTicksNS();
                 if (maxFrames > 0 && machine.Frame >= maxFrames) quit = true;
                 continue;
             }
 
             machine.RunFrame();
-            video.Present(machine.Picture);
+            video.Present(session.Picture(machine.Picture, withNotice));
 
             int count = machine.Ay.ReadSamples(samples);
             audio?.Queue(samples.AsSpan(0, count));
@@ -150,6 +162,8 @@ internal static unsafe class WindowMode
         }
         return 0;
     }
+
+    private static string Title(CpcMachine machine) => $"CPCRaku - CPC {machine.Model.DisplayName()}";
 
     /// <summary>True while the tape motor runs with tape left to play.</summary>
     private static bool TapeLoading(CpcMachine machine) =>

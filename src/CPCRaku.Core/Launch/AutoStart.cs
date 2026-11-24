@@ -85,7 +85,8 @@ public static partial class AutoStart
 
     /// <summary>
     /// Chooses the command for a tape: <c>RUN"</c>, which runs the first file
-    /// on it (or the one named). The 6128 needs <c>|TAPE</c> first, to switch
+    /// on it (or the one named). A machine with AMSDOS (the 6128, or the 464 +
+    /// DDI-1) needs <c>|TAPE</c> first, to switch
     /// file calls from the disk to the tape.
     /// </summary>
     /// <remarks>
@@ -99,7 +100,7 @@ public static partial class AutoStart
     public static AutoStartChoice ChooseForTape(CpcModel model, string? run = null)
     {
         if (run?.ToLowerInvariant() == "none") return new AutoStartChoice(null, "--run=none: boot only");
-        string tape = model == CpcModel.Cpc464 ? "" : "|TAPE\n";
+        string tape = model.HasDiskDrive() ? "|TAPE\n" : "";
         return run is null
             ? new AutoStartChoice($"{tape}RUN\"\n", "the first file on the tape")
             : new AutoStartChoice($"{tape}RUN\"{run.ToUpperInvariant()}\n", $"--run={run}");

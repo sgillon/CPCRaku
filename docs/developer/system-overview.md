@@ -78,6 +78,37 @@ In config 3, the CPU sees bank 3 at &4000 as well as at &C000 being bank
 7. The video hardware isn't affected by any configuration: it always reads
 the base 64K, so the screen at &C000 is bank 3.
 
+### Software that needs a 6128
+
+On a 464 (with or without the DDI-1), `ModelCheck` looks for two signs
+that the software wants a 6128, so the player can be told why it fails:
+
+- **A call from RAM to a firmware entry only the 664 and 6128 have.** The
+  664/6128 firmware adds 12 entries at &BD3A to &BD5B (KM SET LOCKS, KM
+  FLUSH, TXT ASK STATE, the GRA additions, SCR SET POSITION, MC PRINT
+  TRANSLATION and KL BANK SWITCH) and moves EDIT from &BD3A to &BD5E. On a
+  464, &BD3D onwards are the maths routines, so a 6128 program's call lands
+  in the wrong code. Pirates crashes this way: it pages its extra memory
+  in with KL BANK SWITCH (&BD5B). Calls from BASIC's ROM are BASIC 1.0
+  doing sums and don't count. &BD3A is left out, because on a 464 it's
+  EDIT. This sign is reliable.
+- **Choosing one of the 6128's RAM configurations**, which a 64K machine
+  ignores. This is only a hint. Gauntlet's disk does it and then says
+  "128K only", but Switchblade does it too and may only be checking for
+  the extra memory.
+
+A firmware call replaces a hint. `GameSession` (in `Launch`) acts on them:
+
+- **Sure:** the software starts again on a 6128, in the same window, with
+  a notice saying why. Whoever chose the 464 chose a machine the game
+  can't run on, so CPCRaku does what it needs to run it.
+- **Hint:** the 464 carries on, with a notice that the game may need a
+  6128.
+
+Notices are drawn over the bottom of the picture in the CPC's own font
+(`Notice`, from the firmware ROM at &3800) for 10 seconds, and printed on
+the console.
+
 ## I/O ports
 
 The CPC decodes I/O ports partially, by individual address lines (active

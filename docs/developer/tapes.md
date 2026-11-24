@@ -196,5 +196,4 @@ the firmware is reading it.)
 - Rewinds: the rules in
   [feasibility-and-architecture.md](../feasibility-and-architecture.md#changing-disks-and-tapes-automatically)
   for a game that wants an earlier block again.
-- The 464 + DDI-1 (a disk and tape together on the 464).
 - Saving to tape (through the file traps, as files).

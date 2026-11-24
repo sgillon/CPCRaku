@@ -11,8 +11,8 @@ using Z80Core;
 namespace CPCRaku.Core;
 
 /// <summary>
-/// A CPC 6128 or 464: the Z80, memory, gate array, CRTC, PPI, AY, keyboard
-/// and (on the 6128) the disk controller, stepped together one microsecond at
+/// A CPC 6128, 464 or 464 + DDI-1: the Z80, memory, gate array, CRTC, PPI, AY, keyboard
+/// and (on the 6128 and with the DDI-1) the disk controller, stepped together one microsecond at
 /// a time.
 /// </summary>
 /// <remarks>
@@ -43,7 +43,7 @@ public sealed class CpcMachine : IIoBus
     public CpcMachine(CpcModel model, SystemRoms roms)
     {
         Model = model;
-        Memory = new CpcMemory(model == CpcModel.Cpc6128 ? 8 : 4, roms.Os);
+        Memory = new CpcMemory(model.RamBanks(), roms.Os);
         Memory.InstallUpperRom(0, roms.Basic);
         if (roms.Amsdos is not null) Memory.InstallUpperRom(7, roms.Amsdos);
 
@@ -53,7 +53,7 @@ public sealed class CpcMachine : IIoBus
         Ay = new Ay38912();
         Ppi = new Ppi8255(Ay, () => Crtc.Vsync);
         Ay.ReadPortA = () => Keyboard.ReadRow(Ppi.KeyboardRow);
-        if (model == CpcModel.Cpc6128) Fdc = new Fdc765();
+        if (model.HasDiskDrive()) Fdc = new Fdc765();
 
         Crtc.HsyncStarted += GateArray.OnHsyncStarted;
         Crtc.HsyncEnded += GateArray.OnHsyncEnded;
@@ -62,6 +62,8 @@ public sealed class CpcMachine : IIoBus
         Cpu = new Z80Cpu { Mem = Memory, Io = this };
         Cpu.PreStep = Trap;
         Cassette = new CassetteTraps(this);
+        ModelCheck = new ModelCheck(Memory, active: model != CpcModel.Cpc6128);
+        Memory.ExtraMemoryIgnored = ModelCheck.ExtraMemorySelected;
         Reset();
     }
 
@@ -74,7 +76,7 @@ public sealed class CpcMachine : IIoBus
     public Ppi8255 Ppi { get; }
     public Ay38912 Ay { get; }
 
-    /// <summary>The disk controller: the 6128's built-in one, or null on a 464.</summary>
+    /// <summary>The disk controller: the 6128's built-in one, the DDI-1's, or null on a plain 464.</summary>
     public Fdc765? Fdc { get; }
 
     /// <summary>The tape deck: the 464's built-in one, or one plugged into the 6128.</summary>
@@ -122,6 +124,9 @@ public sealed class CpcMachine : IIoBus
         TapeChanged?.Invoke(CurrentTape);
         return true;
     }
+
+    /// <summary>Notices software on a 464 that seems to want a 6128.</summary>
+    public ModelCheck ModelCheck { get; }
 
     /// <summary>The trap that reads firmware tape records from the tape image instantly.</summary>
     public CassetteTraps Cassette { get; }
@@ -175,6 +180,7 @@ public sealed class CpcMachine : IIoBus
         Ay.Reset();
         Fdc?.Reset();
         Files?.Reset();
+        ModelCheck.Reset();
         Cpu.Reset();
         _afterEi = false;
         _keyWaitAddress = _keyWaitAddress2 = -1;
@@ -186,7 +192,7 @@ public sealed class CpcMachine : IIoBus
     /// <exception cref="InvalidOperationException">The machine has no disk drives.</exception>
     public void InsertDisk(int drive, DskImage disk)
     {
-        if (Fdc is null) throw new InvalidOperationException("The CPC 464 has no disk drive.");
+        if (Fdc is null) throw new InvalidOperationException("The CPC 464 has no disk drive (the 464 + DDI-1 has).");
         Fdc.Drives[drive].Insert(disk);
     }
 
@@ -197,7 +203,7 @@ public sealed class CpcMachine : IIoBus
     /// <exception cref="InvalidOperationException">The machine has no disk drives.</exception>
     public AmsdosTraps UseFiles(FileStore store)
     {
-        if (Fdc is null) throw new InvalidOperationException("The CPC 464 has no disk drive.");
+        if (Fdc is null) throw new InvalidOperationException("The CPC 464 has no disk drive (the 464 + DDI-1 has).");
         Files = new AmsdosTraps(this, store);
         InsertDisk(0, store.Disks[store.CurrentDisk]);
         store.CurrentDiskChanged += disk => InsertDisk(0, store.Disks[disk]);
@@ -266,8 +272,12 @@ public sealed class CpcMachine : IIoBus
         return microseconds;
     }
 
-    /// <summary>Called before each instruction: the file traps, then the tape trap.</summary>
-    private bool Trap() => (Files?.TryHandle() ?? false) || (InstantTape && Cassette.TryHandle());
+    /// <summary>Called before each instruction: the model check, then the file traps, then the tape trap.</summary>
+    private bool Trap()
+    {
+        ModelCheck.BeforeInstruction(Cpu);
+        return (Files?.TryHandle() ?? false) || (InstantTape && Cassette.TryHandle());
+    }
 
     /// <summary>Where a jumpblock entry goes in the lower ROM, once the firmware has set the jumpblock up (or -1).</summary>
     private int LowJumpTarget(int entry)

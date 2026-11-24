@@ -8,6 +8,7 @@ public sealed record SystemRoms(byte[] Os, byte[] Basic, byte[]? Amsdos)
     public static (string Os, string Basic, string? Amsdos) FilesFor(CpcModel model) => model switch
     {
         CpcModel.Cpc464 => ("OS_464.ROM", "BASIC_1.0.ROM", null),
+        CpcModel.Cpc464Ddi1 => ("OS_464.ROM", "BASIC_1.0.ROM", "AMSDOS_0.5.ROM"),
         _ => ("OS_6128.ROM", "BASIC_1.1.ROM", "AMSDOS_0.5.ROM"),
     };
 
