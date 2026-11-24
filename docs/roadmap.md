@@ -302,6 +302,54 @@ position, side changes and rewinds, and the 464 and 464 + DDI-1 models.
   Deflektor, Blood Brothers, the three Ocean Speedlock tapes, Booty,
   Elite, and both sides of Laser Squad
 
+**Progress (2026-11-24):** most of it. See
+[tapes.md](developer/tapes.md).
+- Done: the CDT parser (every block type the samples use, plus loops and
+  signal level), the tape deck on PPI port B bit 7 and the motor relay,
+  `.cdt` files in zips and playlists, autostart (`|TAPE` then `RUN"` on
+  the 6128, `RUN"` on the 464, with "Press PLAY then any key" answered by
+  the machine), warp in the window while the motor runs, a motor with
+  20 ms of inertia, and the next tape or side going in when one ends with
+  the motor on.
+- Done: the instant trap on the firmware's record reader (behind CAS
+  READ, so `RUN"`, `LOAD` and headerless loaders all use it), with any
+  sync byte, turning the tape over when a side runs out. It also skips
+  the firmware's 2 second motor start when the next record is instant.
+  Football Manager loads completely by frame 183 (3.7 seconds after power
+  on), and A.P.B., both sides, by frame 138.
+- Done: exact CPC instruction times (`CpcTiming`) in place of T-states
+  rounded up.
+- Done: every first side among the 16 sample tapes loads, the custom
+  loaders from the signal (headless runs and screenshots): Gauntlet,
+  Deflektor, Blood Brothers, Batman, Cobra Stallone, Head Over Heels,
+  Booty, Elite, Karnov, A.P.B. and Laser Squad. Karnov changes to side B
+  after its "turn tape over" prompt and loads level 1.
+- Fixed on the way: pauses. The last pulse before a pause must still end
+  with an edge. Without it, the last bit of every block before a pause
+  read wrong, which failed Booty's checksums and stopped all three
+  Speedlock loaders.
+- Checked by hand (2026-11-24): Football Manager, Batman (its loading
+  screen as expected) and Karnov. That check found three problems, all
+  fixed:
+  - Gauntlet reset to BASIC. Its loader runs code left on the stack by
+    loading with the tape messages on, so tapes start with `RUN"` now,
+    not `RUN"!`.
+  - A.P.B. stopped at "turn tape over". The deck didn't report the end of
+    a tape the instant trap had wound to its end.
+  - Laser Squad missed scenario 1. Its menus pulse the motor bit, which
+    crept the tape on.
+- Done: the second sides. Gauntlet reaches level 1, A.P.B. its title
+  screen, Karnov level 1, and Laser Squad loads scenario 1 from side A
+  and scenario 5 from side B.
+- Checked by hand: A.P.B. and Laser Squad. That found that Gauntlet never
+  loaded its level from side B. It turns the motor on as it asks for
+  side 2, then waits for SPACE, by which time side B had played past its
+  first block. Now a side that goes in by itself waits until the CPC reads
+  the tape with interrupts off.
+- To do: check Gauntlet by hand; rewinds (if a game needs one); the
+  464 + DDI-1.
+- Tests: 318.
+
 ## v0.6: protection and swapping
 
 The sector-ID swap rule, `|CPM` boot, and the protected-disk edge cases.

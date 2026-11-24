@@ -15,14 +15,15 @@ internal static unsafe class Program
     private const string Usage = """
         CPCRaku - an Amstrad CPC 6128 and 464 emulator.
 
-        Early development: CPCRaku starts the software on a disk by itself and
-        loads its files instantly from any of its disks, but can't use tapes
-        yet. See docs/roadmap.md.
+        Early development: CPCRaku starts the software on a disk or tape by
+        itself, and loads its files instantly from any of its disks. Tapes
+        are new and still being worked on. See docs/roadmap.md.
 
         Usage:
-          CPCRaku <image.dsk|archive.zip|list.m3u>... [options]
-              Load the disks (a zip can hold several, or a playlist), put the
-              first in drive A, and start the software on it.
+          CPCRaku <image.dsk|image.cdt|archive.zip|list.m3u>... [options]
+              Load the disks and tapes (a zip can hold several, or a playlist),
+              put the first disk in drive A and the first tape in the deck, and
+              start the software: the disk's, or if there's no disk, the tape's.
           CPCRaku [options]
               Start the CPC at the BASIC prompt.
           CPCRaku --sdl-test [--display=N] [--frames=N]
@@ -40,9 +41,11 @@ internal static unsafe class Program
                                 nothing (just boot). Chosen automatically if
                                 left out.
           --log-files           Print each file the software opens or saves,
-                                and each disk change.
+                                each disk change, and each tape block read
+                                instantly.
           --traps=off           Load files through the emulated disk drive
-                                only, as a real CPC would (slower).
+                                and tape signal only, as a real CPC would
+                                (slower).
           --profile=FILE|none   Use this game profile, or none, rather than
                                 the one that matches the disks.
           --display=N           Window scale, 1 to 3 (default 1).
@@ -146,7 +149,7 @@ internal static unsafe class Program
             try
             {
                 media = MediaLoader.Load(mediaPaths);
-                profile = profileOption is null ? FindProfile(media) : namedProfile;
+                profile = profileOption is not null ? namedProfile : media.Disks.Count > 0 ? FindProfile(media) : null;
                 if (profile is not null) Console.WriteLine($"Profile: {profile.Name} ({Path.GetFileName(profile.Path)}).");
                 if (profile?.Saving == SavingMethod.SaveDisk)
                 {
@@ -180,17 +183,21 @@ internal static unsafe class Program
                         break;
                 }
             }
-            if (model == CpcModel.Cpc464)
+            if (model == CpcModel.Cpc464 && media.Disks.Count > 0)
                 return Fail("The CPC 464 has no disk drive, so it can't use a disk image. Leave out --model=464.");
 
-            var first = media.Disks[0];
             var gameDisks = media.Disks.Take(saveDisk ?? media.Disks.Count).ToList();
             if (gameDisks.Count > 1)
                 Console.WriteLine($"Disks: {string.Join(", ", gameDisks.Select((d, i) => $"{i + 1} {d.Name}"))}.");
-            var choice = AutoStart.Choose(first.Disk, first.Name, run);
+            if (media.Tapes.Count > 1)
+                Console.WriteLine($"Tapes: {string.Join(", ", media.Tapes.Select((t, i) => $"{i + 1} {t.Name}"))}.");
+            foreach (var warning in media.Tapes.SelectMany(t => t.Tape.Warnings)) Console.Error.WriteLine(warning);
+            var choice = media.Disks.Count > 0
+                ? AutoStart.Choose(media.Disks[0].Disk, media.Disks[0].Name, run)
+                : AutoStart.ChooseForTape(model, run);
             Console.WriteLine(choice.Command is null
                 ? $"Autostart: nothing ({choice.Reason})."
-                : $"Autostart: {choice.Command.TrimEnd()} ({choice.Reason}).");
+                : $"Autostart: {choice.Command.TrimEnd().Replace("\n", " then ")} ({choice.Reason}).");
             if (choice.Command is not null) autoStart = new AutoStarter(choice.Command);
         }
 
@@ -199,7 +206,16 @@ internal static unsafe class Program
         {
             var roms = SystemRoms.Load(Path.Combine(AppContext.BaseDirectory, "roms"), model, Console.Error.WriteLine);
             machine = new CpcMachine(model, roms);
-            if (media is not null && traps)
+            machine.InstantTape = traps;
+            if (media is not null && media.Tapes.Count > 0)
+            {
+                var tapeMachine = machine;
+                machine.UseTapes(media.Tapes.Select(t => t.Tape).ToList());
+                machine.TapeChanged += tape =>
+                    Console.WriteLine($"[frame {tapeMachine.Frame}] Tape {tape + 1} in: {media.Tapes[tape].Name}.");
+                if (logFiles) machine.Cassette.Trace = line => Console.WriteLine($"[frame {tapeMachine.Frame}] {line}");
+            }
+            if (media is { Disks.Count: > 0 } && traps)
             {
                 var store = new FileStore(media.Disks.Select(d => d.Disk).ToList(), savesFolder, saveDisk) { Log = Console.WriteLine };
                 if (profile is not null) store.Choosers.Insert(0, new ProfileDiskChooser(profile));
@@ -212,7 +228,7 @@ internal static unsafe class Program
                     store.Log = line => Console.WriteLine($"[frame {logged.Frame}] {line}");
                 }
             }
-            else if (media is not null) machine.InsertDisk(0, media.Disks[0].Disk);
+            else if (media is { Disks.Count: > 0 }) machine.InsertDisk(0, media.Disks[0].Disk);
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException)
         {

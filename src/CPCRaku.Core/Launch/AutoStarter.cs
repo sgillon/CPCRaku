@@ -14,8 +14,9 @@ namespace CPCRaku.Core.Launch;
 /// <item><b>Typing</b> the command.</item>
 /// <item><b>Starting:</b> until the software changes the display (a mode or
 /// CRTC change, or a colour BASIC wasn't showing) or waits for a key itself.
-/// Failing that, once the disk has been idle for 3 seconds (a loader still
-/// reading files hasn't finished starting; an error message will be showing),
+/// Failing that, once the disk and tape have been idle for 3 seconds (a
+/// loader still reading files hasn't finished starting; an error message
+/// will be showing),
 /// or after 30 seconds whatever happens.
 /// The firmware flashes pens 14 and 15 even at the prompt, so every colour
 /// each pen shows while the command is typed counts as BASIC's.</item>
@@ -63,6 +64,11 @@ public sealed class AutoStarter(string command)
     public void BeforeFrame(CpcMachine machine)
     {
         if (Current is Phase.Settling or Phase.Typing) RecordInks(machine);
+        if (Current == Phase.Starting && (machine.DiskActivity != _diskCommands || machine.Tape.Moving))
+        {
+            _diskCommands = machine.DiskActivity;
+            _diskActiveAt = machine.Frame;
+        }
         switch (Current)
         {
             case Phase.WaitingForPrompt when machine.HasWaitedForKey:
@@ -74,10 +80,6 @@ public sealed class AutoStarter(string command)
                 break;
             case Phase.WaitingForPrompt when machine.Frame - _phaseStart > PromptTimeoutFrames:
                 Enter(Phase.Running, machine);
-                break;
-            case Phase.Starting when machine.DiskActivity != _diskCommands:
-                _diskCommands = machine.DiskActivity;
-                _diskActiveAt = machine.Frame;
                 break;
             case Phase.Typing when !machine.Typing.IsTyping:
                 _crtcAndMode = CrtcAndMode(machine);

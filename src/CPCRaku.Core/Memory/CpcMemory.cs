@@ -47,6 +47,9 @@ public sealed class CpcMemory : IMemory
     public bool LowerRomEnabled { get; private set; }
     public bool UpperRomEnabled { get; private set; }
 
+    /// <summary>The lower ROM (the firmware), whether or not it's paged in.</summary>
+    public ReadOnlySpan<byte> LowerRom => _lowerRom;
+
     /// <summary>The upper ROM number last written to &amp;DFxx.</summary>
     public int SelectedUpperRom { get; private set; }
 

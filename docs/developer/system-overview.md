@@ -15,7 +15,7 @@ them starts (see [the roadmap](../roadmap.md)):
 | `fdc-765.md`, `dsk-format.md`, `ay-3-8912.md` | v0.2 |
 | `autostart.md`, `amsdos-directory.md` | v0.3 |
 | `file-layer.md` | v0.4 |
-| `cdt-format.md`, `tape-signal.md` | v0.5 |
+| [tapes.md](tapes.md) | v0.5 |
 
 ## Clocks and timing
 
@@ -24,10 +24,17 @@ them starts (see [the roadmap](../roadmap.md)):
   so every CPU memory access is aligned to a 1 µs boundary. In practice
   every instruction takes a whole number of microseconds ("NOPs"). For
   example `NOP` is 1 µs, `LD A,(nn)` 4 µs, and `PUSH rr` 4 µs (11 T-states
-  on a plain Z80). For now `CpcMachine` rounds T-states up to a multiple
-  of 4, which is a little fast for some instructions (`PUSH` comes out at
-  3 µs). An exact table comes with demo-level accuracy **⚠ verify against
-  the cpcwiki timing table then**.
+  on a plain Z80). `CpcTiming` works them out from one model: every memory
+  access starts on a 4 T-state boundary, every I/O access one T-state
+  before one, and the instruction ends on a boundary. That's the T-states
+  rounded up to a multiple of 4 for most instructions. The exceptions are
+  `PUSH`, `RST`, `RET cc` taken (4 µs), `DJNZ` not taken (3), `EX (SP),HL`
+  (6), `LD (nn),HL` and `LD HL,(nn)` (5), `IN r,(C)` and `OUT (C),r` (4),
+  `LDI`, `LDD`, `INI`, `IND`, `OUTI`, `OUTD` (5), the `ED` 16-bit loads
+  (6), `LD (IX+d),n` (6) and the indexed bit operations (6, or 7 for the
+  ones that write). Tape loaders depend on these, because they time edges
+  by counting round an `IN A,(C)` loop. **⚠ verify against the cpcwiki
+  timing table.**
 - **CRTC at 1 MHz.** One character (two bytes of screen memory) per
   microsecond.
 - **AY-3-8912 at 1 MHz.** See [ay-3-8912.md](ay-3-8912.md).

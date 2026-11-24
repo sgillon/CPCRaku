@@ -5,8 +5,12 @@ namespace CPCRaku.Core.Media;
 /// <summary>A disk image and the name it came under (inside a zip, the entry's name).</summary>
 public sealed record LoadedDisk(DskImage Disk, string Name);
 
+/// <summary>A tape image and the name it came under (inside a zip, the entry's name).</summary>
+public sealed record LoadedTape(CdtImage Tape, string Name);
+
 /// <summary>Everything the command line named, in order.</summary>
 /// <param name="Disks">The disks in playlist order. The first starts in drive A.</param>
+/// <param name="Tapes">The tapes (or tape sides) in playlist order. The first starts in the tape deck.</param>
 /// <param name="Settings">
 /// <c>#CPCRAKU:name=value</c> lines from playlists, names in lower case. The
 /// front end applies the ones it knows, unless the command line gave them too.
@@ -15,11 +19,12 @@ public sealed record LoadedDisk(DskImage Disk, string Name);
 /// The first file named, without its extension: what the saves folder is
 /// called after.
 /// </param>
-public sealed record MediaSet(IReadOnlyList<LoadedDisk> Disks, IReadOnlyDictionary<string, string> Settings, string Name);
+public sealed record MediaSet(IReadOnlyList<LoadedDisk> Disks, IReadOnlyList<LoadedTape> Tapes,
+    IReadOnlyDictionary<string, string> Settings, string Name);
 
 /// <summary>
-/// Opens what the command line names: disk images, zips, and <c>.m3u</c>
-/// playlists of either.
+/// Opens what the command line names: disk and tape images, zips, and
+/// <c>.m3u</c> playlists of them.
 /// </summary>
 /// <remarks>See docs/developer/file-layer.md.</remarks>
 public static class MediaLoader
@@ -27,52 +32,74 @@ public static class MediaLoader
     private const string SettingPrefix = "#CPCRAKU:";
 
     /// <summary>
-    /// Loads each file in turn: a <c>.dsk</c>; a <c>.zip</c> (its own
-    /// <c>.m3u</c> if it has one, otherwise every <c>.dsk</c> in name order);
-    /// or an <c>.m3u</c>, whose lines name images relative to it.
+    /// Loads each file in turn: a <c>.dsk</c> or <c>.cdt</c>; a <c>.zip</c>
+    /// (its own <c>.m3u</c> if it has one, otherwise every image in name
+    /// order); or an <c>.m3u</c>, whose lines name images relative to it.
     /// </summary>
     /// <exception cref="InvalidDataException">Not a type CPCRaku opens, or nothing to load.</exception>
     /// <exception cref="IOException">A file can't be read.</exception>
     public static MediaSet Load(IReadOnlyList<string> paths)
     {
         if (paths.Count == 0) throw new ArgumentException("Nothing to load.", nameof(paths));
-        var disks = new List<LoadedDisk>();
-        var settings = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (string path in paths) LoadFile(path, disks, settings);
-        if (disks.Count == 0) throw new InvalidDataException("There are no disk images to load.");
-        return new MediaSet(disks, settings, Path.GetFileNameWithoutExtension(paths[0]));
+        var media = new Loaded();
+        foreach (string path in paths) LoadFile(path, media);
+        if (media.Disks.Count == 0 && media.Tapes.Count == 0)
+            throw new InvalidDataException("There are no disk or tape images to load.");
+        return new MediaSet(media.Disks, media.Tapes, media.Settings, Path.GetFileNameWithoutExtension(paths[0]));
     }
 
     /// <summary>The first disk in a file, for callers that want just one.</summary>
-    public static LoadedDisk LoadDisk(string path) => Load([path]).Disks[0];
+    /// <exception cref="InvalidDataException">The file holds no disk.</exception>
+    public static LoadedDisk LoadDisk(string path) =>
+        Load([path]).Disks.FirstOrDefault() ?? throw new InvalidDataException($"There's no disk image in {Path.GetFileName(path)}.");
 
-    private static void LoadFile(string path, List<LoadedDisk> disks, Dictionary<string, string> settings)
+    private sealed class Loaded
+    {
+        public List<LoadedDisk> Disks { get; } = [];
+        public List<LoadedTape> Tapes { get; } = [];
+        public Dictionary<string, string> Settings { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public int Count => Disks.Count + Tapes.Count;
+    }
+
+    private static bool IsImage(string name) =>
+        name.EndsWith(".dsk", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".cdt", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Adds an image, by its extension.</summary>
+    private static void AddImage(byte[] bytes, string name, Loaded media)
+    {
+        if (name.EndsWith(".cdt", StringComparison.OrdinalIgnoreCase))
+            media.Tapes.Add(new LoadedTape(CdtImage.Parse(bytes, name), name));
+        else
+            media.Disks.Add(new LoadedDisk(DskImage.Parse(bytes, name), name));
+    }
+
+    private static void LoadFile(string path, Loaded media)
     {
         switch (Path.GetExtension(path).ToLowerInvariant())
         {
-            case ".dsk":
-                disks.Add(new LoadedDisk(DskImage.Load(path), Path.GetFileName(path)));
+            case ".dsk" or ".cdt":
+                AddImage(File.ReadAllBytes(path), Path.GetFileName(path), media);
                 break;
             case ".zip":
-                LoadZip(path, disks, settings);
+                LoadZip(path, media);
                 break;
             case ".m3u":
                 string folder = Path.GetDirectoryName(Path.GetFullPath(path)) ?? ".";
-                foreach (string entry in ReadPlaylist(File.ReadAllLines(path), settings))
+                foreach (string entry in ReadPlaylist(File.ReadAllLines(path), media.Settings))
                 {
                     string target = Path.Combine(folder, entry.Replace('\\', Path.DirectorySeparatorChar));
                     if (Path.GetExtension(target).Equals(".m3u", StringComparison.OrdinalIgnoreCase))
                         throw new InvalidDataException($"{Path.GetFileName(path)} names another playlist ({entry}); playlists can't nest.");
-                    LoadFile(target, disks, settings);
+                    LoadFile(target, media);
                 }
                 break;
             default:
                 throw new InvalidDataException(
-                    $"CPCRaku can open disk images (.dsk), zips and .m3u playlists, so far; not {Path.GetFileName(path)}.");
+                    $"CPCRaku can open disk images (.dsk), tape images (.cdt), zips and .m3u playlists; not {Path.GetFileName(path)}.");
         }
     }
 
-    private static void LoadZip(string path, List<LoadedDisk> disks, Dictionary<string, string> settings)
+    private static void LoadZip(string path, Loaded media)
     {
         using var zip = ZipFile.OpenRead(path);
         var files = zip.Entries.Where(e => e.Length > 0 && !e.FullName.EndsWith('/')).ToList();
@@ -85,7 +112,7 @@ public static class MediaLoader
             using var reader = new StreamReader(playlist.Open());
             var lines = reader.ReadToEnd().Split('\n').Select(l => l.TrimEnd('\r')).ToArray();
             string folder = Path.GetDirectoryName(playlist.FullName.Replace('\\', '/'))?.Replace('\\', '/') ?? "";
-            images = ReadPlaylist(lines, settings).Select(entry =>
+            images = ReadPlaylist(lines, media.Settings).Select(entry =>
             {
                 string wanted = (folder.Length > 0 ? folder + "/" : "") + entry.Replace('\\', '/');
                 return files.FirstOrDefault(e => e.FullName.Replace('\\', '/').Equals(wanted, StringComparison.OrdinalIgnoreCase))
@@ -94,21 +121,20 @@ public static class MediaLoader
         }
         else
         {
-            images = files.Where(e => e.FullName.EndsWith(".dsk", StringComparison.OrdinalIgnoreCase))
-                .OrderBy(e => e.FullName, StringComparer.OrdinalIgnoreCase).ToList();
+            images = files.Where(e => IsImage(e.FullName)).OrderBy(e => e.FullName, StringComparer.OrdinalIgnoreCase).ToList();
         }
 
-        int before = disks.Count;
+        int before = media.Count;
         foreach (var entry in images)
         {
-            if (!entry.FullName.EndsWith(".dsk", StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException($"{entry.Name} in {Path.GetFileName(path)} isn't a disk image (.dsk).");
+            if (!IsImage(entry.FullName))
+                throw new InvalidDataException($"{entry.Name} in {Path.GetFileName(path)} isn't a disk image (.dsk) or tape image (.cdt).");
             using var stream = entry.Open();
             using var bytes = new MemoryStream();
             stream.CopyTo(bytes);
-            disks.Add(new LoadedDisk(DskImage.Parse(bytes.ToArray(), entry.Name), entry.Name));
+            AddImage(bytes.ToArray(), entry.Name, media);
         }
-        if (disks.Count == before) throw new InvalidDataException($"There's no disk image (.dsk) in {Path.GetFileName(path)}.");
+        if (media.Count == before) throw new InvalidDataException($"There's no disk image (.dsk) or tape image (.cdt) in {Path.GetFileName(path)}.");
     }
 
     /// <summary>

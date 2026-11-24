@@ -18,11 +18,7 @@ namespace CPCRaku.Core;
 /// <remarks>
 /// <para><b>Timing.</b> The gate array holds the Z80 back so that memory
 /// accesses line up with 1 µs boundaries, which makes every instruction take a
-/// whole number of microseconds. For now this rounds each instruction's
-/// T-states up to the next multiple of 4. That's exact for most instructions
-/// and a little fast for some (PUSH, for example, is 4 µs on a CPC but 11
-/// T-states rounds to 3). An exact table can come with the demo-level accuracy
-/// on the "Later" list.</para>
+/// whole number of microseconds: see <see cref="CpcTiming"/>.</para>
 /// <para><b>Interrupts.</b> The gate array's interrupt is level-triggered: it
 /// stays raised until the CPU accepts it. Z80Core latches requests, so the
 /// machine only makes one when the CPU will take it, and takes it at once with
@@ -37,12 +33,12 @@ public sealed class CpcMachine : IIoBus
 
     private const byte EiOpcode = 0xFB;
 
-    /// <summary>KM WAIT CHAR's entry in the firmware's RAM jumpblock.</summary>
-    private const int KmWaitCharJump = 0xBB06;
+    /// <summary>KM WAIT CHAR's and KM WAIT KEY's entries in the firmware's RAM jumpblock.</summary>
+    private const int KmWaitCharJump = 0xBB06, KmWaitKeyJump = 0xBB18;
     private const byte LowJumpOpcode = 0xCF;   // RST 1: a jump into the lower ROM
 
     private bool _afterEi;
-    private int _keyWaitAddress = -1;
+    private int _keyWaitAddress = -1, _keyWaitAddress2 = -1;
 
     public CpcMachine(CpcModel model, SystemRoms roms)
     {
@@ -64,6 +60,8 @@ public sealed class CpcMachine : IIoBus
         Crtc.VsyncStarted += GateArray.OnVsyncStarted;
 
         Cpu = new Z80Cpu { Mem = Memory, Io = this };
+        Cpu.PreStep = Trap;
+        Cassette = new CassetteTraps(this);
         Reset();
     }
 
@@ -79,14 +77,67 @@ public sealed class CpcMachine : IIoBus
     /// <summary>The disk controller: the 6128's built-in one, or null on a 464.</summary>
     public Fdc765? Fdc { get; }
 
+    /// <summary>The tape deck: the 464's built-in one, or one plugged into the 6128.</summary>
+    public TapeDeck Tape { get; } = new();
+
+    /// <summary>The tapes (or tape sides) given by <see cref="UseTapes"/>, in order.</summary>
+    public IReadOnlyList<CdtImage> Tapes { get; private set; } = [];
+
+    /// <summary>Which of <see cref="Tapes"/> is in the deck.</summary>
+    public int CurrentTape { get; private set; }
+
+    /// <summary>Called with the new tape's index when the next tape goes in by itself.</summary>
+    public event Action<int>? TapeChanged;
+
+    /// <summary>
+    /// Puts the first tape in the deck. When a tape plays to its end with the
+    /// motor on, the next goes in, rewound: the next side, as a player would
+    /// turn the tape over.
+    /// </summary>
+    public void UseTapes(IReadOnlyList<CdtImage> tapes)
+    {
+        if (tapes.Count == 0) return;
+        Tapes = tapes;
+        CurrentTape = 0;
+        Tape.Insert(tapes[0]);
+        Tape.Ended -= OnTapeEnded;
+        Tape.Ended += OnTapeEnded;
+    }
+
+    /// <summary>
+    /// The tape ran out with the motor on: the next side goes in, but waits
+    /// for the CPC to read it. Gauntlet turns the motor on as it asks for
+    /// side 2 and waits for SPACE; a side that played at once would be past
+    /// its first block by then.
+    /// </summary>
+    private void OnTapeEnded() => NextTape(waitForPlay: true);
+
+    /// <summary>Puts the next tape (or side) in, rewound. False if this was the last.</summary>
+    internal bool NextTape(bool waitForPlay = false)
+    {
+        if (CurrentTape + 1 >= Tapes.Count) return false;
+        CurrentTape++;
+        Tape.Insert(Tapes[CurrentTape]);
+        Tape.WaitingForPlay = waitForPlay;
+        TapeChanged?.Invoke(CurrentTape);
+        return true;
+    }
+
+    /// <summary>The trap that reads firmware tape records from the tape image instantly.</summary>
+    public CassetteTraps Cassette { get; }
+
+    /// <summary>When false, tapes play through the signal only (for checking the hardware layer).</summary>
+    public bool InstantTape { get; set; } = true;
+
     /// <summary>The traps serving files from a <see cref="FileStore"/>, once <see cref="UseFiles"/> has set them up.</summary>
     public AmsdosTraps? Files { get; private set; }
 
     /// <summary>
-    /// Disk controller commands plus file calls answered by the traps: it
-    /// changes whenever software uses the disk, by either route.
+    /// Disk controller commands, file calls answered by the traps, and tape
+    /// records read instantly: it changes whenever software loads anything by
+    /// those routes. (A running tape motor is the other sign of loading.)
     /// </summary>
-    public long DiskActivity => (Fdc?.CommandsExecuted ?? 0) + (Files?.CallsAnswered ?? 0);
+    public long DiskActivity => (Fdc?.CommandsExecuted ?? 0) + (Files?.CallsAnswered ?? 0) + Cassette.RecordsServed;
     public Keyboard Keyboard { get; } = new();
     public TypingQueue Typing { get; } = new();
 
@@ -100,8 +151,10 @@ public sealed class CpcMachine : IIoBus
     public long InterruptsAccepted { get; private set; }
 
     /// <summary>
-    /// Set when the firmware starts waiting for a key (KM WAIT CHAR), as BASIC
-    /// does at its <c>Ready</c> prompt. Cleared by whoever is watching for it.
+    /// Set when the firmware starts waiting for a key (KM WAIT CHAR or KM WAIT
+    /// KEY), as BASIC does at its <c>Ready</c> prompt, except at the tape's
+    /// "Press PLAY" prompt (which is answered by typing a key). Cleared by
+    /// whoever is watching for it.
     /// </summary>
     /// <remarks>
     /// The routine's address comes from the firmware's own jumpblock in RAM,
@@ -124,7 +177,7 @@ public sealed class CpcMachine : IIoBus
         Files?.Reset();
         Cpu.Reset();
         _afterEi = false;
-        _keyWaitAddress = -1;
+        _keyWaitAddress = _keyWaitAddress2 = -1;
         HasWaitedForKey = false;
         Microseconds = Frame = InterruptsAccepted = 0;
     }
@@ -149,7 +202,6 @@ public sealed class CpcMachine : IIoBus
         InsertDisk(0, store.Disks[store.CurrentDisk]);
         store.CurrentDiskChanged += disk => InsertDisk(0, store.Disks[disk]);
         Fdc.BeforeTransfer = Files.BeforeSectorAccess;
-        Cpu.PreStep = Files.TryHandle;
         return Files;
     }
 
@@ -161,7 +213,9 @@ public sealed class CpcMachine : IIoBus
     {
         Typing.NextFrame(Keyboard);
         Keyboard.NotePresses();
-        _keyWaitAddress = FindKeyWaitAddress();
+        _keyWaitAddress = LowJumpTarget(KmWaitCharJump);
+        _keyWaitAddress2 = LowJumpTarget(KmWaitKeyJump);
+        Cassette.NextFrame();
         long target = Screen.FramesCompleted + 1;
         long limit = Microseconds + 2 * MicrosecondsPerFrame;
         while (Screen.FramesCompleted < target && Microseconds < limit) Step();
@@ -175,37 +229,51 @@ public sealed class CpcMachine : IIoBus
     /// <summary>Runs one instruction, or accepts an interrupt. Returns the microseconds taken.</summary>
     public int Step()
     {
-        int cycles;
+        int microseconds;
         if (GateArray.InterruptPending && Cpu.IFF1 && !_afterEi)
         {
             Cpu.RequestInterrupt();
-            cycles = Cpu.HandleInterruptIfPending();
+            microseconds = (Cpu.HandleInterruptIfPending() + 3) >> 2;
             GateArray.AcknowledgeInterrupt();
             InterruptsAccepted++;
         }
         else
         {
-            if (Cpu.PC == _keyWaitAddress && Memory.LowerRomEnabled) HasWaitedForKey = true;
-            _afterEi = !Cpu.Halted && Memory.Read(Cpu.PC) == EiOpcode;
-            cycles = Cpu.Step();
+            ushort pc = Cpu.PC;
+            if (Cassette.AtPrompt())
+            {
+                // "Press PLAY then any key": the tape is always ready.
+                if (Tape.Tape != null && !Typing.IsTyping) Typing.Enqueue(" ");
+            }
+            else if ((pc == _keyWaitAddress || pc == _keyWaitAddress2) && Memory.LowerRomEnabled) HasWaitedForKey = true;
+            byte op = Memory.Read(pc);
+            byte op2 = Memory.Read((ushort)(pc + 1)), op4 = Memory.Read((ushort)(pc + 3));
+            _afterEi = !Cpu.Halted && op == EiOpcode;
+            int cycles = Cpu.Step();
+            microseconds = Cpu.Halted && cycles == 4 ? 1 : CpcTiming.Microseconds(op, op2, op4, cycles);
         }
 
-        int microseconds = (cycles + 3) >> 2;
         for (int i = 0; i < microseconds; i++)
         {
             Screen.Tick();
             Crtc.Tick();
             Ay.Tick();
         }
+        Tape.MotorOn = Ppi.CassetteMotor;
+        Tape.Advance(microseconds);
+        Ppi.CassetteIn = Tape.Level;
         Microseconds += microseconds;
         return microseconds;
     }
 
-    /// <summary>Where KM WAIT CHAR is in the lower ROM, once the firmware has set up its jumpblock.</summary>
-    private int FindKeyWaitAddress()
+    /// <summary>Called before each instruction: the file traps, then the tape trap.</summary>
+    private bool Trap() => (Files?.TryHandle() ?? false) || (InstantTape && Cassette.TryHandle());
+
+    /// <summary>Where a jumpblock entry goes in the lower ROM, once the firmware has set the jumpblock up (or -1).</summary>
+    private int LowJumpTarget(int entry)
     {
-        var bank = Memory.Bank(KmWaitCharJump >> 14);
-        int at = KmWaitCharJump & 0x3FFF;
+        var bank = Memory.Bank(entry >> 14);
+        int at = entry & 0x3FFF;
         if (bank[at] != LowJumpOpcode) return -1;
         return (bank[at + 1] | bank[at + 2] << 8) & 0x3FFF;
     }
@@ -215,7 +283,12 @@ public sealed class CpcMachine : IIoBus
 
     public byte In(ushort port)
     {
-        if ((port & 0x0800) == 0) return Ppi.Read((port >> 8) & 3);
+        if ((port & 0x0800) == 0)
+        {
+            int ppiPort = (port >> 8) & 3;
+            if (ppiPort == 1 && !Cpu.IFF1) Tape.BeingRead();
+            return Ppi.Read(ppiPort);
+        }
         if ((port & 0x4000) == 0 && ((port >> 8) & 3) == 3) return Crtc.Read();
         if ((port & 0x0480) == 0 && Fdc is not null && (port & 0x0100) != 0)
             return (port & 1) == 0 ? Fdc.ReadStatus() : Fdc.ReadData();

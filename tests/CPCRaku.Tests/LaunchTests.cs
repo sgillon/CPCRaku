@@ -278,5 +278,5 @@ public class MediaLoaderTests
 
     [Fact]
     public void Rejects_other_files() =>
-        Assert.Throws<InvalidDataException>(() => MediaLoader.LoadDisk("game.cdt"));
+        Assert.Throws<InvalidDataException>(() => MediaLoader.LoadDisk("game.tap"));
 }

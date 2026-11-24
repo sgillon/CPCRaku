@@ -19,7 +19,9 @@ namespace CPCRaku;
 /// it paces by the clock instead.</para>
 /// <para>While autostart is typing the command and the software is starting,
 /// the screen stays black and the machine runs as fast as it can (emulated
-/// time is unchanged, so the software can't tell).</para>
+/// time is unchanged, so the software can't tell). While the tape motor runs,
+/// it also runs as fast as it can, showing the picture but not playing the
+/// sound.</para>
 /// </remarks>
 internal static unsafe class WindowMode
 {
@@ -98,6 +100,24 @@ internal static unsafe class WindowMode
             if (typeText is not null && machine.Frame == typeAt) Program.Type(machine, typeText);
             keyboard.Apply(machine.Keyboard);
             SdlJoysticks.Apply(pads, machine.Keyboard);
+
+            if (TapeLoading(machine))
+            {
+                // Warp: the tape is loading, so run flat out, showing the
+                // picture (the loading screen) but not the sound.
+                ulong sliceEnd = SDL_GetTicksNS() + WarpSliceNs;
+                do
+                {
+                    machine.RunFrame();
+                    machine.Ay.ReadSamples(samples);
+                }
+                while (TapeLoading(machine) && SDL_GetTicksNS() < sliceEnd && !(maxFrames > 0 && machine.Frame >= maxFrames));
+                video.Present(machine.Picture);
+                nextFrame = SDL_GetTicksNS();
+                if (maxFrames > 0 && machine.Frame >= maxFrames) quit = true;
+                continue;
+            }
+
             machine.RunFrame();
             video.Present(machine.Picture);
 
@@ -130,6 +150,10 @@ internal static unsafe class WindowMode
         }
         return 0;
     }
+
+    /// <summary>True while the tape motor runs with tape left to play.</summary>
+    private static bool TapeLoading(CpcMachine machine) =>
+        machine.Tape.Moving && machine.Tape.Tape is not null && !machine.Tape.AtEnd;
 
     private static SdlAudio? OpenAudio()
     {

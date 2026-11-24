@@ -83,6 +83,28 @@ public static partial class AutoStart
         return new AutoStartChoice("CAT\n", "no rule matched: listing the files");
     }
 
+    /// <summary>
+    /// Chooses the command for a tape: <c>RUN"</c>, which runs the first file
+    /// on it (or the one named). The 6128 needs <c>|TAPE</c> first, to switch
+    /// file calls from the disk to the tape.
+    /// </summary>
+    /// <remarks>
+    /// Not <c>RUN"!</c>, though it would skip "Press PLAY then any key" (the
+    /// machine answers that itself): Gauntlet's loader runs code left on the
+    /// stack by loading with the tape messages on, and resets the CPC without
+    /// them.
+    /// </remarks>
+    /// <param name="model">The machine.</param>
+    /// <param name="run">The <c>--run</c> option: a file name, <c>none</c>, or null for the first file.</param>
+    public static AutoStartChoice ChooseForTape(CpcModel model, string? run = null)
+    {
+        if (run?.ToLowerInvariant() == "none") return new AutoStartChoice(null, "--run=none: boot only");
+        string tape = model == CpcModel.Cpc464 ? "" : "|TAPE\n";
+        return run is null
+            ? new AutoStartChoice($"{tape}RUN\"\n", "the first file on the tape")
+            : new AutoStartChoice($"{tape}RUN\"{run.ToUpperInvariant()}\n", $"--run={run}");
+    }
+
     /// <summary><c>RUN"NAME</c>: it runs BASIC and binary files alike.</summary>
     private static string RunCommand(string fileName) => $"RUN\"{fileName}\n";
 

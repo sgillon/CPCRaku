@@ -3,9 +3,20 @@
 An emulator for the Amstrad CPC 6128 and CPC 464, written in C# / .NET 10
 with SDL3, for Windows and Linux.
 
-Like its siblings [MZRaku](https://github.com/sgillon/MZRaku) and APVSRaku,
-the aim is not to be the most accurate CPC emulator, but the easiest one to
-launch games from, especially from a front end such as LaunchBox:
+**The objective: to make using the Amstrad CPC as much like using a console
+as possible.** It isn't meant to be an authentic CPC experience. It's meant
+to just work:
+
+- The game starts from the launcher, with no typing.
+- You never handle a disk or a tape.
+- Saving just works, and your save is there next time.
+- You can play from a gamepad.
+- When something can't work, CPCRaku says why.
+
+Authenticity, exact timing and matching the hardware for its own sake are
+not goals. Like its siblings [MZRaku](https://github.com/sgillon/MZRaku) and
+APVSRaku, it aims to be the easiest CPC emulator to launch games from,
+especially from a front end such as LaunchBox:
 
 - Give it a disk or tape image (or a `.zip`, or an `.m3u` playlist of
   several), and the game starts with no typing and no disk or tape
@@ -19,11 +30,13 @@ launch games from, especially from a front end such as LaunchBox:
 
 ## Status
 
-**Early development: CPCRaku starts the software on a disk by itself and
-loads its files instantly from any of its disks, but can't use tapes
-yet.** Give it a `.dsk`, a `.zip` or an `.m3u` playlist, and it picks the
-program, types the command behind a black screen, and shows the game as it
-starts. Saved games go in `saves\` next to CPCRaku, whether the game saves
+**Early development: CPCRaku starts the software on a disk or tape by
+itself, and loads its files instantly from any of its disks. Tapes are
+new.** Give it a `.dsk`, a `.cdt`, a `.zip` or an `.m3u` playlist, and it
+picks the program, types the command behind a black screen, and shows the
+game as it starts. Tapes in the firmware's format load instantly. Tapes
+with their own loaders play at top speed, showing their loading screens,
+and the next side goes in by itself when one ends. Saved games go in `saves\` next to CPCRaku, whether the game saves
 files, writes to the disk itself, or (with a game profile) asks for a save
 disk of its own. Gamepads are
 the CPC's joysticks. The plan is in [docs/roadmap.md](docs/roadmap.md), and the
@@ -34,6 +47,7 @@ reasoning behind it in
 CPCRaku                    the CPC 6128 at the BASIC prompt
 CPCRaku game.dsk           start the software on game.dsk (or game.zip)
 CPCRaku side1.dsk side2.dsk   both disks, side 1 in drive A
+CPCRaku game.cdt           start the tape (or "sideA.cdt sideB.cdt")
 CPCRaku game.m3u           the disks the playlist lists
 CPCRaku game.dsk --run=none   just boot, with game.dsk in drive A
 CPCRaku --model=464        the CPC 464
@@ -79,6 +93,11 @@ cd CPCRaku
 dotnet build
 dotnet test
 ```
+
+To play games, use a Release build (`dotnet build -c Release`, then
+`src\CPCRaku\bin\Release\net10.0\CPCRaku.exe`). It runs about five times
+faster than a Debug build, which matters when a tape with its own loader
+plays at top speed: Elite's 11 minutes of tape take about 16 seconds.
 
 The Z80 CPU is [Z80Core](https://github.com/sgillon/Z80Core), included as a
 git submodule. If you cloned without `--recurse-submodules`, run
