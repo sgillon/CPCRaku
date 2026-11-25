@@ -1,0 +1,59 @@
+﻿# Games tested
+
+This is a list of all of the games tested so far with CPCRaku, as of
+0.5.1-experimental.
+
+| Game | Publisher | Format | Sides¹ | Model² | Works?³ | Saves?⁴ | Profile⁵ | Note |
+|---|---|---|---|---|---|---|---|---|
+| A.P.B. | Domark | Tape | 2 | ANY | Yes | N/A | | |
+| Batman | Ocean | Tape | 1 | ANY | Yes | N/A | | |
+| Blood Brothers | Gremlin Graphics | Tape | 1 | ANY | Starts | N/A | | |
+| Booty | Firebird | Tape | 1 | ANY | Starts | N/A | | |
+| Bruce Lee | US Gold | Disk | 1 | ANY | Starts | N/A | | |
+| Cobra Stallone | Ocean | Tape | 1 | ANY | Starts | N/A | | |
+| Deflektor | Gremlin Graphics | Tape | 1 | ANY | Starts | N/A | | |
+| Elite | Firebird | Disk | 1 | ANY | Yes | Y | | |
+| Elite | Firebird | Tape | 1 | ANY | Starts | N | | Saving to tape comes in v0.6. |
+| Firelord | Hewson Consultants | Disk | 1 | ANY | Starts | N/A | | |
+| Football Manager | Addictive Games | Tape | 1 | ANY | Yes | N | | Saving to tape comes in v0.6. |
+| Footballer of the Year | Gremlin Graphics | Disk | 1 | ANY | Starts | ? | | |
+| Formula One | CRL | Disk | 1 | ANY | Starts | ? | | |
+| Gauntlet | US Gold | Disk | 1 | 6128 | Yes | N/A | | |
+| Gauntlet (CP/M version) | US Gold | Disk | 1 | ANY | Starts | N/A | | |
+| Gauntlet | US Gold | Tape | 2 | ANY | Yes | N/A | | |
+| Ghostbusters | Activision | Disk | 1 | ANY | Yes | N/A | | |
+| Head Over Heels | Ocean | Tape | 1 | ANY | Starts | N/A | | |
+| The Hitchhiker's Guide to the Galaxy (CP/M version) | Infocom | Disk | 1 | ANY | Starts | Y | | |
+| Karnov | Electric Dreams | Tape | 2 | ANY | Yes | N/A | | |
+| Killed Until Dead | US Gold | Disk | 2 | ANY | Yes | ? | | |
+| Laser Squad | Blade Software | Disk | 1 | ANY | Yes | Y | | |
+| Laser Squad | Blade Software | Tape | 2 | ANY | Yes | N | | Saving to tape comes in v0.6. |
+| The Lords of Midnight | Beyond Software | Disk | 1 | ANY | Yes | Y | | Yes is G and no is J. Game numbers have two digits (00 to 19). |
+| Mission Genocide | Rotovision | Disk | 1 | ANY | Starts | N/A | | |
+| The Pawn | Rainbird | Disk | 2 | ANY | Yes | Y | Pawn, The.ini | |
+| Pirates | Microprose | Disk | 2 | 6128 | Yes | Y | Pirates.ini | |
+| Platoon | Ocean | Disk | 1 | ANY | Starts | N/A | | |
+| Prehistorik 2 | Titus | Disk | 1 | 6128? | Starts | N/A | | |
+| Road Runner | US Gold | Disk | 1 | ANY | Starts | N/A | | |
+| Robocop | Ocean | Disk | 1 | ANY | Starts | N/A | | |
+| Rolling Thunder | US Gold | Disk | 1 | ANY | Starts | N/A | | |
+| Shadow Dancer | US Gold | Disk | 1 | ANY | Starts | N/A | | |
+| Summer Games | US Gold | Disk | 2 | ANY | Partly | N/A | | Doesn't yet change to disk 2 by itself (v0.6). |
+| Super Cauldron | Titus | Disk | 1 | 6128? | Starts | N/A | | |
+| Switchblade | Gremlin Graphics | Disk | 1 | 6128? | Starts | N/A | | |
+
+¹ The number of disk or tape sides the game comes on.
+
+² The CPC the game needs: 464, 6128 or ANY. A ? means it's not certain
+yet. Asked for a 464, CPCRaku starts some games that need a 6128 again on
+one (Pirates), and says when others may need one (Gauntlet's disk).
+
+³ Yes: works as expected. Starts: reaches its title screen, but hasn't
+been played yet. Partly: see the note. No: doesn't work yet.
+
+⁴ Y: saving works. N: the game saves, but CPCRaku can't keep the save
+yet. N/A: the game doesn't save. ?: not tried.
+
+⁵ If a custom profile to enable a game to handle disk/tape swapping 
+or saving correctly is within the CPCRaku repository, the filename 
+is listed here. Most games work without a custom profile.

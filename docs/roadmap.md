@@ -413,10 +413,22 @@ and per-game key and gamepad mapping) wait: the defaults work well.
 
 ## v0.6: protection and swapping
 
-The sector-ID swap rule, `|CPM` boot, and the protected-disk edge cases.
+The sector-ID swap rule, `|CPM` boot, the protected-disk edge cases, and
+saving to tape.
+
+- **Saving to tape.** Today a tape save is lost without a word: the
+  firmware's "Press REC and PLAY" prompt is answered for it, and the
+  signal it writes goes nowhere. Instead, trap the firmware's tape writes
+  (CAS OUT OPEN to CAS OUT DIRECT, or the record writer under them, as the
+  reads are trapped) and keep each file in `saves\<game>\`, as disk saves
+  are. When the game reads the file back, serve the saved copy before the
+  tape's own. A game with its own tape save routine gets a notice saying
+  the save can't be kept.
 
 **Done when** the two CP/M titles, Robocop, Rolling Thunder, Super Cauldron
-and Prehistorik 2 boot, and Summer Games changes disks by itself.
+and Prehistorik 2 boot, Summer Games changes disks by itself, and a file
+saved to tape (from BASIC, and from a game that saves through the
+firmware) is there to load at the next start.
 
 ## v1.0.0: first public release
 

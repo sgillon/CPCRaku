@@ -209,4 +209,4 @@ in a zip or a playlist.
 - Rewinds: the rules in
   [feasibility-and-architecture.md](../feasibility-and-architecture.md#changing-disks-and-tapes-automatically)
   for a game that wants an earlier block again.
-- Saving to tape (through the file traps, as files).
+- Saving to tape (through the file traps, as files): planned for v0.6, see the [roadmap](../roadmap.md#v06-protection-and-swapping).
