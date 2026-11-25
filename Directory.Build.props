@@ -7,7 +7,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
-    <Version>0.0.1</Version>
+    <Version>0.5.1</Version>
     <Authors>Steve Gillon</Authors>
     <Product>CPCRaku</Product>
     <Copyright>Copyright (c) 2026 Steve Gillon</Copyright>

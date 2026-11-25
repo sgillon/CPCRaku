@@ -8,7 +8,8 @@ namespace CPCRaku.Core.Launch;
 /// <summary>What autostart types, and which rule chose it.</summary>
 /// <param name="Command">The text to type, ending in RETURN; null to type nothing.</param>
 /// <param name="Reason">Why, for the log.</param>
-public sealed record AutoStartChoice(string? Command, string Reason);
+/// <param name="Notice">What to tell the player, when the choice is only a fallback.</param>
+public sealed record AutoStartChoice(string? Command, string Reason, string? Notice = null);
 
 /// <summary>
 /// Chooses what to type to start the software on a disk: the rules from the
@@ -80,8 +81,13 @@ public static partial class AutoStart
             return new AutoStartChoice(RunCommand(blank[0].Name), $"{blank[0].Name}: the only file with no extension");
 
         // 8. List the files and leave it to the player.
-        return new AutoStartChoice("CAT\n", "no rule matched: listing the files");
+        return new AutoStartChoice("CAT\n", "no rule matched: listing the files", NoRuleNotice);
     }
+
+    /// <summary>What the player is told when CPCRaku can't tell what to start.</summary>
+    public const string NoRuleNotice =
+        "CPCRaku couldn't tell which file starts this game, so it has listed the disk's files. " +
+        "Type RUN\"NAME for the one to start, or add a game profile or --run=NAME.";
 
     /// <summary>
     /// Chooses the command for a tape: <c>RUN"</c>, which runs the first file

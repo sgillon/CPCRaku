@@ -19,15 +19,16 @@
     <PackageReference Include="ppy.SDL3-CS" Version="2026.1002.1" />
   </ItemGroup>
 
-  <!-- The system ROMs and Amstrad's permission notice ship next to the program. -->
+  <!-- The system ROMs and Amstrad's permission notice ship next to the program
+       (and stay files beside a single-file program, not inside it). -->
   <ItemGroup>
-    <None Include="..\..\roms\*" LinkBase="roms" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\roms\*" LinkBase="roms" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
 
   <!-- The game profiles that come with CPCRaku, the template, and the folder
        for the user's own (profiles\user), which keeps theirs apart. -->
   <ItemGroup>
-    <None Include="..\..\profiles\**\*" LinkBase="profiles" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\profiles\**\*" LinkBase="profiles" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
 
 </Project>

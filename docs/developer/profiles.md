@@ -148,6 +148,9 @@ so they go to `saves\` like any file and no disk changes.
 
 ## Adding a profile
 
+For players, [making-a-profile.md](../making-a-profile.md) walks through
+this step by step.
+
 1. Run `CPCRaku --files` on the game, and pick a few files only it has.
 2. Copy `_template.ini` to `profiles\user\`, fill it in, and try it with
    `--log-files`, which shows each disk change and why.

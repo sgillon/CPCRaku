@@ -25,6 +25,12 @@ public sealed class DiskSaves
     /// <summary>Reports each disk saved, and problems saving.</summary>
     public Action<string>? Log { get; set; }
 
+    /// <summary>Raised with the disk's index when its changes are saved.</summary>
+    public event Action<int>? Saved;
+
+    /// <summary>Raised with the disk's index and the error when its changes can't be saved.</summary>
+    public event Action<int, string>? SaveFailed;
+
     /// <summary>
     /// The disks to use: each one's saved copy if there is one, otherwise the
     /// disk itself. Watches the results for writes.
@@ -74,10 +80,12 @@ public sealed class DiskSaves
                 File.WriteAllBytes(path, disk.ToBytes());
                 _disks[i] = (disk, fileName, disk.Writes);
                 Log?.Invoke($"Saved the changes to disk {i + 1} as {path}.");
+                Saved?.Invoke(i);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 Log?.Invoke($"Couldn't save the changes to disk {i + 1} ({path}): {ex.Message}");
+                SaveFailed?.Invoke(i, ex.Message);
             }
         }
     }

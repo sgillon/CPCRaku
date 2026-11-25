@@ -10,7 +10,8 @@ contract.
 ## The shape
 
 - **v0.x**: internal milestones. Each one ends with something that can be
-  run and checked against WinAPE. No packaged releases.
+  run and checked against WinAPE. No public releases, but test releases
+  for a wider circle of testers (the first is v0.5.1).
 - **v1.0.0**: first public release. The sample library plays, and the
   emulator launches cleanly from LaunchBox on Windows and Linux.
 - **Later**: unscheduled ideas, listed at the end.
@@ -361,8 +362,51 @@ position, side changes and rewinds, and the 464 and 464 + DDI-1 models.
   again on the 6128 by itself; when it's a hint, a notice in the window
   says the game may need a 6128. No sample tape (all 464 games) sets
   either off. Notices are the start of the clearer messages.
+- Checked by hand: the 464 + DDI-1, and the 6128 restart and notices.
 - To do: rewinds, if a game needs one. None of the samples has.
 - Tests: 340.
+
+## v0.5.1: the test release
+
+A build to hand to testers, to find what doesn't work across many more
+games than the samples. Decided 2026-11-25: it needs to feel finished
+enough to use, and to make a bug report easy to write. Controls (global
+and per-game key and gamepad mapping) wait: the defaults work well.
+
+- Done: a log of every run in a window, in `logs` next to CPCRaku (the
+  newest 10 kept): the version and commit, the OS, the command line, and
+  everything printed, each line timed from the start. Crashes go in it
+  with their stack traces, and the error box says where it is. If the
+  folder can't be written to, the user's local application data folder
+  is used.
+- Done: the version (0.5.1) in the window title and `--version`.
+- Done: disk and tape lights in the top right corner, while one is in use
+  and for 4 seconds after one goes in, saying which ("Disk 2/3", "Tape
+  1/2", "Save disk"). Each stays lit for at least 0.3 seconds of the
+  player's time, so even an instant load shows.
+- Done: status lines in the top left with `--verbose` only (they could
+  clutter the screen): disks and tapes going in, files loading (from disk
+  or tape) and saving, a file the software asked for that no disk has.
+- Done: notices for when something can't work: a tape that runs out while
+  the software is still reading it (with interrupts off, for 2 seconds),
+  a save that fails, and a disk where autostart couldn't tell what to run.
+  No sample tape sets off the first when given all its sides; A.P.B. with
+  only side A does, as it asks for side B.
+- Done: hotkeys. F8 dumps the machine's state to a folder in `dumps`
+  (`state.txt` with the registers, chips, disk, tape, the code at PC and
+  the stack; the RAM; the 64K as the CPU sees it; the picture; the log so
+  far). F9 pauses, F10 starts the software again from the beginning (on
+  the same model), and F12 saves a screenshot in `screenshots`.
+- Done: `tools\package.ps1` makes self-contained single-file builds for
+  Windows (zip) and Linux (tar.gz, made in WSL so the program stays
+  executable), with the ROMs, profiles, README, licence and the testers'
+  guide, [testing.md](testing.md).
+- Done: a guide to writing a game profile for players,
+  [making-a-profile.md](making-a-profile.md), shipped as `PROFILES.md`.
+- Checked: both packages unpack and run (the version, the ROM check, a
+  headless run of Ghostbusters, and on Linux a window on SDL's dummy
+  driver, in WSL). To do: the Linux build in a real window (WSLg), by hand.
+- Tests: 352.
 
 ## v0.6: protection and swapping
 

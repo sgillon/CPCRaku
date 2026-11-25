@@ -2,6 +2,23 @@ using Z80Core;
 
 namespace CPCRaku.Core.Files;
 
+/// <summary>What happened to a file the software asked for.</summary>
+public enum FileEventKind
+{
+    /// <summary>Opened to read, from the store.</summary>
+    Opened,
+    /// <summary>Asked for, but on none of the disks (or saves): AMSDOS will say it's not found.</summary>
+    Missing,
+    /// <summary>Written to the saves folder.</summary>
+    Saved,
+    /// <summary>Written, but the saves folder couldn't take it.</summary>
+    SaveFailed,
+}
+
+/// <param name="Name">The file's name, as NAME.EXT.</param>
+/// <param name="Detail">Why a save failed.</param>
+public readonly record struct FileEvent(FileEventKind Kind, string Name, string? Detail = null);
+
 /// <summary>
 /// Answers the firmware's file calls (the cassette jumpblock, which AMSDOS
 /// takes over) from the <see cref="FileStore"/>, so files load instantly
@@ -92,6 +109,9 @@ public sealed class AmsdosTraps
 
     /// <summary>Reports problems, such as a save that couldn't be written.</summary>
     public Action<string>? Warn { get; set; }
+
+    /// <summary>Raised for each file opened, missing or saved through the traps.</summary>
+    public event Action<FileEvent>? FileEvent;
 
     /// <summary>Forgets any open files, as a reset does.</summary>
     public void Reset()
@@ -237,6 +257,7 @@ public sealed class AmsdosTraps
         {
             // AMSDOS looks on the disk in drive A, and reports "not found".
             if (Store.SaveDiskIn) Trace?.Invoke($"{name} isn't on the save disk");
+            else FileEvent?.Invoke(new(FileEventKind.Missing, name.ToString()));
             return false;
         }
 
@@ -252,6 +273,7 @@ public sealed class AmsdosTraps
         cpu.A = header[AmsdosHeader.Type];
         cpu.F = Success;
         Trace?.Invoke(file.Disk < 0 ? $"Open {file.FullName} (saved)" : $"Open {file.FullName} (disk {file.Disk + 1})");
+        FileEvent?.Invoke(new(FileEventKind.Opened, file.FullName));
         return true;
     }
 
@@ -400,10 +422,12 @@ public sealed class AmsdosTraps
         {
             Store.Save(stream.User, stream.Name.Name, extension, contents);
             Trace?.Invoke($"Save {stream.Name.Name}{(extension.Length > 0 ? "." + extension : "")}");
+            FileEvent?.Invoke(new(FileEventKind.Saved, extension.Length > 0 ? $"{stream.Name.Name}.{extension}" : stream.Name.Name));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Warn?.Invoke($"Couldn't save {stream.Name}: {ex.Message}");
+            FileEvent?.Invoke(new(FileEventKind.SaveFailed, stream.Name.ToString(), ex.Message));
         }
         return true;
     }

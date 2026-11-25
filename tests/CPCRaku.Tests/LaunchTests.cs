@@ -127,6 +127,8 @@ public class AutoStartTests
     {
         Assert.Equal("CAT\n", Choose("x.dsk", "A.BIN", "B.BIN"));
         Assert.Equal("CAT\n", Choose("x.dsk"));
+        Assert.Equal(AutoStart.NoRuleNotice, AutoStart.Choose(DiskBuilder.AmsdosData(), "x.dsk").Notice);
+        Assert.Null(AutoStart.Choose(DiskBuilder.AmsdosData(("DISC.BAS", Small)), "x.dsk").Notice);
     }
 
     [Fact]

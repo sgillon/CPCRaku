@@ -33,6 +33,7 @@ internal static unsafe class Program
           CPCRaku --files <image.dsk|archive.zip|list.m3u>...
               List the files on each disk, with the checksums a profile's
               [Match] section uses.
+          CPCRaku --version
           CPCRaku --help
 
         Options:
@@ -47,6 +48,9 @@ internal static unsafe class Program
           --log-files           Print each file the software opens or saves,
                                 each disk change, and each tape block read
                                 instantly.
+          --verbose             Show what happens in the window as it
+                                happens: disks and tapes going in, and
+                                files loading and saving.
           --traps=off           Load files through the emulated disk drive
                                 and tape signal only, as a real CPC would
                                 (slower).
@@ -72,6 +76,9 @@ internal static unsafe class Program
         where they win over the ones that come with CPCRaku; start from
         profiles\_template.ini.
 
+        Each run in a window is logged in the logs folder next to CPCRaku
+        (the newest 10 are kept): send the log with a bug report.
+
         Keys are mapped by character: what a key types on the PC, it types on
         the CPC. The keypad is the CPC's F0 to F9; Alt or End is COPY; Delete is
         CLR; F11 or Alt+Enter is full screen.
@@ -95,7 +102,10 @@ internal static unsafe class Program
     private static int Main(string[] args)
     {
         WindowsConsole.Attach();
-        bool sdlTest = false, about = false, headless = false, traps = true, modelGiven = false, logFiles = false, listFiles = false;
+        // Runs in a window are logged: from a launcher, nobody sees the console.
+        if (!args.Any(a => a is "--headless" or "--about" or "--files" or "--version" or "--help" or "-h" or "/?" or "--sdl-test"))
+            RunLog.Start(args);
+        bool sdlTest = false, about = false, headless = false, traps = true, modelGiven = false, logFiles = false, listFiles = false, verbose = false;
         int scale = 1;
         long frames = -1, typeAt = DefaultTypeAt;
         var model = CpcModel.Cpc6128;
@@ -105,6 +115,7 @@ internal static unsafe class Program
         foreach (var arg in args)
         {
             if (arg is "--help" or "-h" or "/?") return ShowUsage();
+            else if (arg == "--version") { Console.WriteLine($"CPCRaku {RunLog.FullVersion}"); return 0; }
             else if (arg == "--sdl-test") sdlTest = true;
             else if (arg == "--about") about = true;
             else if (TryValue(arg, "--display=", out var d) && int.TryParse(d, out scale) && scale is >= 1 and <= 3) { }
@@ -118,6 +129,7 @@ internal static unsafe class Program
             else if (TryValue(arg, "--type-at=", out var at) && long.TryParse(at, out typeAt) && typeAt >= 0) { }
             else if (TryValue(arg, "--traps=", out var t) && t is "on" or "off") traps = t == "on";
             else if (arg == "--log-files") logFiles = true;
+            else if (arg == "--verbose") verbose = true;
             else if (arg == "--files") listFiles = true;
             else if (TryValue(arg, "--profile=", out var pr) && pr.Length > 0) profileOption = pr;
             else if (!arg.StartsWith('-')) mediaPaths.Add(arg);
@@ -241,23 +253,28 @@ internal static unsafe class Program
             else if (media is { Disks.Count: > 0 }) machine.InsertDisk(0, media.Disks[0].Disk);
 
             if (diskSaves is not null) machine.FrameCompleted = () => diskSaves.Update(machine.Fdc?.CommandsExecuted ?? 0);
-            string? command = chooseStart?.Invoke(startModel).Command;
-            return (machine, command is null ? null : new AutoStarter(command));
+            var started = chooseStart?.Invoke(startModel);
+            return (machine, started?.Command is { } command ? new AutoStarter(command) { Notice = started.Notice } : null);
         }
 
         GameSession session;
         try
         {
-            session = new GameSession(Start) { RealTime = !headless, Log = Console.WriteLine }.Begin(model);
+            session = new GameSession(Start) { RealTime = !headless, Verbose = verbose, Log = Console.WriteLine }.Begin(model);
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException)
         {
             return Fail(ex.Message);
         }
+        if (diskSaves is not null)
+        {
+            diskSaves.Saved += disk => session.Status($"Saved the changes to disk {disk + 1}");
+            diskSaves.SaveFailed += (disk, error) => session.Tell($"The changes to disk {disk + 1} couldn't be saved: {error}");
+        }
 
         int result = headless
             ? HeadlessMode.Run(session, frames < 0 ? 250 : frames, screenshotPath, wavPath, typeText, typeAt)
-            : RunWindow(session, scale, Math.Max(frames, 0), screenshotPath, typeText, typeAt);
+            : RunWindow(session, scale, Math.Max(frames, 0), screenshotPath, typeText, typeAt, media?.Name ?? "CPC");
         diskSaves?.Save();   // anything written in the last second
         return result;
     }
@@ -323,17 +340,17 @@ internal static unsafe class Program
     }
 
     private static int RunWindow(GameSession session, int scale, long frames, string? screenshotPath,
-        string? typeText, long typeAt)
+        string? typeText, long typeAt, string name)
     {
         if (!SDL_Init(SDL_InitFlags.SDL_INIT_VIDEO | SDL_InitFlags.SDL_INIT_AUDIO | SDL_InitFlags.SDL_INIT_GAMEPAD))
             return Fail(SdlError.From(nameof(SDL_Init)).Message);
         try
         {
-            return WindowMode.Run(session, scale, frames, screenshotPath, typeText, typeAt);
+            return WindowMode.Run(session, scale, frames, screenshotPath, typeText, typeAt, name);
         }
         catch (Exception ex)
         {
-            return Fail(ex.Message);
+            return Crash(ex);
         }
         finally
         {
@@ -410,12 +427,21 @@ internal static unsafe class Program
     /// SDL's dummy or offscreen video driver (as CI uses), skip the box so nothing
     /// waits for a click.
     /// </summary>
-    private static int Fail(string message)
+    /// <param name="details">What to print instead of the message, if more.</param>
+    private static int Fail(string message, string? details = null)
     {
-        Console.Error.WriteLine(message);
+        Console.Error.WriteLine(details ?? message);
+        if (RunLog.Path is { } log) message += $"\n\nThe log of this run is {log}";
         string? driver = Environment.GetEnvironmentVariable("SDL_VIDEO_DRIVER");
         if (!_consoleOnly && driver is not ("dummy" or "offscreen"))
             SDL_ShowSimpleMessageBox(SDL_MessageBoxFlags.SDL_MESSAGEBOX_ERROR, "CPCRaku", message, null);
         return 1;
+    }
+
+    /// <summary>Something went wrong that shouldn't: the details go in the log, the gist in the box.</summary>
+    private static int Crash(Exception ex)
+    {
+        const string Stopped = "CPCRaku stopped with an error: ";
+        return Fail(Stopped + ex.Message, Stopped + ex);
     }
 }

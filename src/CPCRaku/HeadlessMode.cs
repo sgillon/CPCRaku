@@ -27,6 +27,7 @@ internal static class HeadlessMode
             int count = machine.Ay.ReadSamples(samples);
             if (wavPath is not null) sound.AddRange(samples.AsSpan(0, count));
             if (session.RestartIfNeeded()) machine = session.Machine;
+            session.Update();   // the lights, as a window would show them
         }
 
         var autoStart = session.AutoStart;

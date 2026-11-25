@@ -21,22 +21,38 @@ public class GameSessionTests
         "20 POKE &5000,77",
         "30 GOTO 30")));
 
-    private static GameSession Run(DskImage disk, CpcModel model, int frames, List<string>? log = null)
-    {
-        var session = new GameSession(m =>
+    /// <summary>Loads GAME.BAS's next file, then waits.</summary>
+    private static readonly DskImage LoadsAFile = DiskBuilder.AmsdosData(
+        ("GAME.BAS", DiskBuilder.AsciiBasic("10 LOAD\"DATA.BIN\",&4000", "20 GOTO 20")),
+        ("DATA.BIN", [1, 2, 3, 4]));
+
+    /// <summary>Asks for a file that no disk has.</summary>
+    private static readonly DskImage AsksForAMissingFile = DiskBuilder.AmsdosData(
+        ("GAME.BAS", DiskBuilder.AsciiBasic("10 LOAD\"NOTHERE.BIN\"", "20 GOTO 20")));
+
+    private static GameSession Start(CpcModel model, bool verbose, List<string>? log, string? notice, params DskImage[] disks) =>
+        new GameSession(m =>
         {
             var machine = TestMachines.Create(m);
-            machine.UseFiles(new FileStore([disk]));
-            return (machine, new AutoStarter("RUN\"GAME\n"));
-        }) { Log = log is null ? null : log.Add }.Begin(model);
+            machine.UseFiles(new FileStore(disks));
+            return (machine, new AutoStarter("RUN\"GAME\n") { Notice = notice });
+        }) { Log = log is null ? null : log.Add, Verbose = verbose }.Begin(model);
+
+    /// <summary>Runs to the frame, calling <paramref name="each"/> after every frame.</summary>
+    private static GameSession RunTo(GameSession session, int frames, Action<GameSession>? each = null)
+    {
         while (session.Machine.Frame < frames)
         {
             session.AutoStart?.BeforeFrame(session.Machine);
             session.Machine.RunFrame();
             session.RestartIfNeeded();
+            each?.Invoke(session);
         }
         return session;
     }
+
+    private static GameSession Run(DskImage disk, CpcModel model, int frames, List<string>? log = null) =>
+        RunTo(Start(model, verbose: false, log, notice: null, disk), frames);
 
     [Fact]
     public void Software_sure_to_need_a_6128_starts_again_on_one()
@@ -58,7 +74,7 @@ public class GameSessionTests
         Assert.Contains("may need a CPC 6128", session.Notice);
 
         // The notice goes after its time.
-        session.Machine.RunTo(session.Machine.Frame + GameSession.NoticeFrames);
+        session.Machine.RunTo(session.Machine.Frame + GameSession.NoticeMilliseconds / 19 + 1);
         Assert.Null(session.Notice);
     }
 
@@ -99,4 +115,131 @@ public class GameSessionTests
     [InlineData("first\nsecond", new[] { "first", "second" })]
     public void Notices_wrap_at_spaces(string text, string[] expected) =>
         Assert.Equal(expected, Notice.Wrap(text, columns: 7));
+
+    [Fact]
+    public void The_disk_light_comes_on_as_files_load_and_goes_after()
+    {
+        bool lit = false;
+        var labels = new HashSet<string>();
+        var session = RunTo(Start(CpcModel.Cpc6128, verbose: false, null, null, LoadsAFile), 400, s =>
+        {
+            s.Update();
+            foreach (var light in s.Lights)
+            {
+                labels.Add(light.Label);
+                lit |= light.Lit;
+            }
+        });
+        Assert.True(lit);
+        Assert.Equal(["Disk"], labels);
+        session.Update();
+        Assert.Empty(session.Lights);   // long since idle
+    }
+
+    [Fact]
+    public void With_several_disks_the_light_says_which_is_in()
+    {
+        var other = DiskBuilder.AmsdosData(("OTHER.BIN", [9]));
+        var labels = new HashSet<string>();
+        RunTo(Start(CpcModel.Cpc6128, verbose: false, null, null, LoadsAFile, other), 300, s =>
+        {
+            s.Update();
+            foreach (var light in s.Lights) labels.Add(light.Label);
+        });
+        Assert.Equal(["Disk 1/2"], labels);
+    }
+
+    [Fact]
+    public void Status_lines_show_only_when_verbose()
+    {
+        var seen = new HashSet<string>();
+        RunTo(Start(CpcModel.Cpc6128, verbose: true, null, null, LoadsAFile), 300, s => seen.UnionWith(s.StatusLines));
+        Assert.Contains("Loading GAME.BAS", seen);
+        Assert.Contains("Loading DATA.BIN", seen);
+
+        var quiet = RunTo(Start(CpcModel.Cpc6128, verbose: false, null, null, LoadsAFile), 300, s => Assert.Empty(s.StatusLines));
+        quiet.Status("Asked for", always: true);
+        Assert.Equal(["Asked for"], quiet.StatusLines);
+    }
+
+    [Fact]
+    public void A_file_on_none_of_the_disks_is_logged()
+    {
+        var log = new List<string>();
+        RunTo(Start(CpcModel.Cpc6128, verbose: false, log, null, AsksForAMissingFile), 300);
+        Assert.Contains(log, line => line.Contains("NOTHERE.BIN") && line.Contains("isn't on any of the disks"));
+    }
+
+    [Fact]
+    public void Restarting_starts_the_software_again_on_the_same_model()
+    {
+        var session = Run(SwitchesMemory, CpcModel.Cpc6128, 400);
+        var before = session.Machine;
+        session.Machine.Memory.Write(0x5000, 0);
+        Assert.True(session.Restart());
+        Assert.NotSame(before, session.Machine);
+        Assert.Equal(CpcModel.Cpc6128, session.Machine.Model);
+        Assert.Equal(0, session.Machine.Frame);
+        Assert.Contains("Started again", session.StatusLines);   // shown even without --verbose
+        RunTo(session, 400);
+        Assert.Equal(77, session.Machine.Memory.ReadRam(0x5000));
+    }
+
+    [Fact]
+    public void Paused_says_so_in_the_middle_of_the_picture()
+    {
+        var session = Run(SwitchesMemory, CpcModel.Cpc6128, 400);
+        var picture = session.Machine.Picture;
+        var scratch = new FrameBuffer(picture.Width, picture.Height);
+        Assert.Same(picture, session.Picture(picture, scratch));   // nothing to draw
+        session.Paused = true;
+        var shown = session.Picture(picture, scratch);
+        int middle = picture.Height / 2 * picture.Width + picture.Width / 2;
+        Assert.NotEqual(picture.Pixels[middle], shown.Pixels[middle]);
+    }
+
+    [Fact]
+    public void An_autostart_notice_is_shown_as_it_starts()
+    {
+        var session = Start(CpcModel.Cpc6128, verbose: false, null, AutoStart.NoRuleNotice, LoadsAFile);
+        Assert.Equal(AutoStart.NoRuleNotice, session.Notice);
+    }
+
+    [Fact]
+    public void The_lights_are_drawn_in_the_top_right_corner()
+    {
+        var frame = new FrameBuffer(Screen.Width, Screen.Height);
+        frame.Fill(0xFF808080);
+        Overlay.DrawLights(frame, TestMachines.Rom("OS_6128.ROM"), [new ActivityLight("Disk 1/2", true, Overlay.DiskColour)]);
+        for (int i = 0; i < frame.Pixels.Length; i++)
+            if (frame.Pixels[i] != 0xFF808080)
+            {
+                Assert.True(i % frame.Width >= frame.Width / 2, "drawn in the left half");
+                Assert.True(i / frame.Width < 20, "drawn below the top");
+            }
+        Assert.Contains(Overlay.DiskColour, frame.Pixels);
+    }
+
+    [Theory]
+    [InlineData(CpcModel.Cpc6128, 128)]
+    [InlineData(CpcModel.Cpc464, 64)]
+    public void A_state_dump_has_the_registers_the_memory_and_the_picture(CpcModel model, int ramK)
+    {
+        var machine = TestMachines.Create(model).RunTo(TestMachines.BootFrames);
+        string folder = Path.Combine(Path.GetTempPath(), "cpcraku-dump-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            StateDump.Write(machine, folder);
+            string state = File.ReadAllText(Path.Combine(folder, "state.txt"));
+            Assert.Contains($"PC {machine.Cpu.PC:X4}", state);
+            Assert.Contains("Code from PC", state);
+            Assert.Equal(ramK * 1024, new FileInfo(Path.Combine(folder, "ram.bin")).Length);
+            Assert.Equal(65536, new FileInfo(Path.Combine(folder, "memory.bin")).Length);
+            Assert.True(File.Exists(Path.Combine(folder, "screen.png")));
+        }
+        finally
+        {
+            if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+        }
+    }
 }

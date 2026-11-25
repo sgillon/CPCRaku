@@ -39,6 +39,9 @@ public sealed class Ppi8255
 
     private bool PortAInput => (_control & 0x10) != 0;
 
+    /// <summary>The ports and control word in a line, for a state dump.</summary>
+    internal string Describe() => $"port A {_portA:X2}, port C {_portC:X2}, control {_control:X2}";
+
     public void Reset()
     {
         _control = 0x9B;    // all ports inputs

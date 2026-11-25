@@ -92,6 +92,20 @@ public sealed class CpcMachine : IIoBus
     public event Action<int>? TapeChanged;
 
     /// <summary>
+    /// Raised once if the last tape runs out while the software is still
+    /// reading it: for <see cref="RanOutFrames"/> frames the motor has stayed
+    /// on at the end, the tape signal has been read with interrupts off, and
+    /// no interrupt has been taken, as a loader waiting for more does.
+    /// </summary>
+    public event Action? TapesRanOut;
+
+    /// <summary>How long a loader must go on reading at the end of the last tape before <see cref="TapesRanOut"/>: 2 seconds.</summary>
+    public const int RanOutFrames = 100;
+
+    private long _tapeReads, _ranOutFrom = -1, _ranOutReads, _ranOutInterrupts;
+    private bool _ranOutReported;
+
+    /// <summary>
     /// Puts the first tape in the deck. When a tape plays to its end with the
     /// motor on, the next goes in, rewound: the next side, as a player would
     /// turn the tape over.
@@ -102,6 +116,7 @@ public sealed class CpcMachine : IIoBus
         Tapes = tapes;
         CurrentTape = 0;
         Tape.Insert(tapes[0]);
+        _ranOutReported = false;
         Tape.Ended -= OnTapeEnded;
         Tape.Ended += OnTapeEnded;
     }
@@ -121,6 +136,7 @@ public sealed class CpcMachine : IIoBus
         CurrentTape++;
         Tape.Insert(Tapes[CurrentTape]);
         Tape.WaitingForPlay = waitForPlay;
+        _ranOutReported = false;
         TapeChanged?.Invoke(CurrentTape);
         return true;
     }
@@ -226,7 +242,26 @@ public sealed class CpcMachine : IIoBus
         long limit = Microseconds + 2 * MicrosecondsPerFrame;
         while (Screen.FramesCompleted < target && Microseconds < limit) Step();
         Frame++;
+        CheckTapesRanOut();
         FrameCompleted?.Invoke();
+    }
+
+    private void CheckTapesRanOut()
+    {
+        bool atLastEnd = Tape.Tape is not null && Tape.Running && Tape.AtEnd && CurrentTape + 1 >= Tapes.Count;
+        if (!atLastEnd || _ranOutReported)
+        {
+            _ranOutFrom = -1;
+            return;
+        }
+        if (_ranOutFrom < 0 || InterruptsAccepted != _ranOutInterrupts)
+        {
+            (_ranOutFrom, _ranOutReads, _ranOutInterrupts) = (Frame, _tapeReads, InterruptsAccepted);
+            return;
+        }
+        if (Frame - _ranOutFrom < RanOutFrames || _tapeReads == _ranOutReads) return;
+        _ranOutReported = true;
+        TapesRanOut?.Invoke();
     }
 
     /// <summary>Called at the end of each frame (the front end keeps written disks with it).</summary>
@@ -296,7 +331,11 @@ public sealed class CpcMachine : IIoBus
         if ((port & 0x0800) == 0)
         {
             int ppiPort = (port >> 8) & 3;
-            if (ppiPort == 1 && !Cpu.IFF1) Tape.BeingRead();
+            if (ppiPort == 1 && !Cpu.IFF1)
+            {
+                Tape.BeingRead();
+                _tapeReads++;
+            }
             return Ppi.Read(ppiPort);
         }
         if ((port & 0x4000) == 0 && ((port >> 8) & 3) == 3) return Crtc.Read();

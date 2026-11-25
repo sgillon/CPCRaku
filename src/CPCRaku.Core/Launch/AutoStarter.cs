@@ -49,6 +49,9 @@ public sealed class AutoStarter(string command)
 
     public string Command { get; } = command;
 
+    /// <summary>A notice to show the player as it starts, if any (see <see cref="AutoStartChoice.Notice"/>).</summary>
+    public string? Notice { get; init; }
+
     public Phase Current { get; private set; } = Phase.WaitingForPrompt;
 
     /// <summary>True until the software has started: show a blank screen, and don't hold the pace.</summary>

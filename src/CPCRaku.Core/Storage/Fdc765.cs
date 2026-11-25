@@ -82,6 +82,11 @@ public sealed class Fdc765
         set { foreach (var drive in Drives) drive.MotorOn = value; }
     }
 
+    /// <summary>The controller's state in a line, for a state dump.</summary>
+    internal string Describe() =>
+        $"phase {_phase}, op {_op}, drive {_drive} head {_head}, C {_c:X2} H {_h:X2} R {_r:X2} N {_n:X2} EOT {_eot:X2}, " +
+        $"ST0 {_st0:X2} ST1 {_st1:X2} ST2 {_st2:X2}, motor {(MotorOn ? "on" : "off")}, commands {CommandsExecuted}";
+
     public void Reset()
     {
         _phase = Phase.Command;

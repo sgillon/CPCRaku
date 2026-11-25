@@ -52,6 +52,12 @@ public sealed class CassetteTraps(CpcMachine machine)
     /// <summary>If set, receives a line for each record served.</summary>
     public Action<string>? Trace { get; set; }
 
+    /// <summary>Raised with a file's name as its first block's header is read.</summary>
+    public event Action<string>? FileFound;
+
+    private const byte HeaderSync = 0x2C;
+    private const int HeaderBlockNumber = 16, HeaderNameLength = 16;
+
     /// <summary>
     /// Finds the routines from the jumpblock (once a frame, as the firmware
     /// may not have set it up yet): the record reader, and the wait in CAS
@@ -147,8 +153,20 @@ public sealed class CassetteTraps(CpcMachine machine)
         machine.Tape.Wind(end);
         RecordsServed++;
         Trace?.Invoke($"Tape block {index + 1}: sync &{sync:X2}, {data.Length} bytes to &{cpu.HL:X4}");
+        if (sync == HeaderSync && data.Length > HeaderBlockNumber && data[HeaderBlockNumber] == 1)
+            FileFound?.Invoke(HeaderName(data));
 
         return Return(cpu);
+    }
+
+    /// <summary>The file name in a header record: up to 16 characters, padded with nulls or spaces.</summary>
+    private static string HeaderName(ReadOnlySpan<byte> header)
+    {
+        var name = new System.Text.StringBuilder();
+        foreach (byte b in header[..HeaderNameLength])
+            name.Append(b is >= 0x20 and < 0x7F ? (char)b : ' ');
+        string text = name.ToString().Trim();
+        return text.Length > 0 ? text : "(no name)";
     }
 
     /// <summary>Returns from the routine with carry set (success), as RET would.</summary>

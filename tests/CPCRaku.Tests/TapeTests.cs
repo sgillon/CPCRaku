@@ -40,12 +40,12 @@ public class TapeTests
     }
 
     /// <summary>A one-block binary file, as the firmware saves it: a header record, then a data record.</summary>
-    internal static byte[][] BinaryFile(string name, ushort load, ushort entry, byte[] data)
+    internal static byte[][] BinaryFile(string name, ushort load, ushort entry, byte[] data, bool last = true)
     {
         var header = new byte[64];
         System.Text.Encoding.ASCII.GetBytes(name).CopyTo(header, 0);
         header[16] = 1;                                     // block 1
-        header[17] = 0xFF;                                  // the last block
+        header[17] = (byte)(last ? 0xFF : 0);               // the last block, or more to come
         header[18] = 2;                                     // binary
         header[19] = (byte)data.Length; header[20] = (byte)(data.Length >> 8);
         header[21] = (byte)load; header[22] = (byte)(load >> 8);
@@ -240,6 +240,23 @@ public class TapeTests
         Assert.Equal(2, machine.Cassette.RecordsServed);
         Assert.Equal(tape.Pulses.Length, machine.Tape.Position);   // wound past both records
         Assert.InRange(machine.Tape.MicrosecondsPlayed, 0, 3_000_000);   // the motor's start, but no records
+    }
+
+    [Theory]
+    [InlineData(false, 1)]   // the firmware reads on, for a second block that isn't there
+    [InlineData(true, 0)]    // the whole file: the motor goes off
+    public void A_tape_that_runs_out_while_the_software_reads_it_is_reported(bool whole, int expected)
+    {
+        var tape = CdtImage.Parse(Cdt([[0x20, .. U16(4000)], .. BinaryFile("TEST", 0x4000, 0x4000, Marker, last: whole)]), "t.cdt");
+        var machine = TestMachines.Create();
+        machine.UseTapes([tape]);
+        int reported = 0;
+        machine.TapesRanOut += () => reported++;
+        machine.RunTo(TestMachines.BootFrames);
+        machine.Typing.Enqueue(CPCRaku.Core.Launch.AutoStart.ChooseForTape(CpcModel.Cpc6128).Command!);
+        while (machine.Typing.IsTyping) machine.RunFrame();
+        machine.RunTo(machine.Frame + 600);
+        Assert.Equal(expected, reported);
     }
 
     [Fact]

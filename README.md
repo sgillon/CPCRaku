@@ -52,6 +52,7 @@ CPCRaku game.m3u           the disks the playlist lists
 CPCRaku game.dsk --run=none   just boot, with game.dsk in drive A
 CPCRaku --model=464        the CPC 464 (given a disk, it gets the DDI-1;
                            a game that needs a 6128 starts again on one)
+CPCRaku game.dsk --verbose    show disks, tapes, loads and saves on screen
 CPCRaku --sdl-test         check the window, sound, keyboard and gamepads
 CPCRaku --about            ROM copyright notice and ROM check
 CPCRaku --help             every option
@@ -75,11 +76,32 @@ save disk and tells CPCRaku which disk each of its prompts asks for. Put
 your own profiles in `profiles\user\`, where they win over the ones that
 come with CPCRaku. Start from `profiles\_template.ini`, and use
 `CPCRaku --files game.dsk` to see the files a profile can match on.
+[docs/making-a-profile.md](docs/making-a-profile.md) walks through writing
+one.
 
 Keys are mapped by character: whatever a key types on the PC, it types on
 the CPC. The numeric keypad is the CPC's f0 to f9, Alt or End is COPY,
 Delete is CLR, and F11 or Alt+Enter toggles full screen. Esc is the CPC's
 ESC key, so close the window (or hold Back + Start on a gamepad) to quit.
+
+| Key | |
+|---|---|
+| F8 | Dump the machine's state for a bug report, in `dumps\` |
+| F9 | Pause, and carry on |
+| F10 | Start the game again from the beginning |
+| F12 | Save a screenshot, in `screenshots\` |
+
+While a disk or tape is in use, a light in the top right corner says so,
+and which disk or tape is in ("Disk 2/3"). When something may not work, a
+notice along the bottom says why: a tape that has run out while the game
+is still loading, a save that failed, or a disk where CPCRaku couldn't tell
+which file to start. With `--verbose`, status lines in the top left also
+show each disk or tape going in, and each file loading and saving.
+
+Every run in a window is logged in `logs\` next to CPCRaku (the newest 10
+are kept), with the version, what CPCRaku chose to do and why, and any
+errors. Send the log with a bug report. Testers: see
+[docs/testing.md](docs/testing.md).
 
 The first two gamepads are CPC joysticks 0 and 1: the d-pad or left stick
 to move, A to fire, and B for the second fire button. (A is the CPC's
@@ -99,6 +121,11 @@ To play games, use a Release build (`dotnet build -c Release`, then
 `src\CPCRaku\bin\Release\net10.0\CPCRaku.exe`). It runs about five times
 faster than a Debug build, which matters when a tape with its own loader
 plays at top speed: Elite's 11 minutes of tape take about 16 seconds.
+
+To make the release archives for Windows and Linux (self-contained, so
+nothing needs installing), run `tools\package.ps1`. They go in
+`artifacts\`. The Linux one is made in WSL, so the program keeps its
+execute permission.
 
 The Z80 CPU is [Z80Core](https://github.com/sgillon/Z80Core), included as a
 git submodule. If you cloned without `--recurse-submodules`, run

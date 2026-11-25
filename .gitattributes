@@ -4,3 +4,6 @@
 *.dsk binary
 *.cdt binary
 *.zip binary
+
+# Shell scripts run in Linux (or WSL): always LF, or sh trips on the CRs.
+*.sh text eol=lf

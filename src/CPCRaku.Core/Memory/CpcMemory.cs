@@ -58,6 +58,9 @@ public sealed class CpcMemory : IMemory
 
     public bool Has128K => _ram.Length == 8;
 
+    /// <summary>The 16K RAM banks: 4, or 8 with the extra 64K.</summary>
+    public int RamBanks => _ram.Length;
+
     /// <summary>
     /// Called when software chooses a RAM configuration other than 0 on a 64K
     /// machine, which ignores it: a sign it wants a 6128's extra 64K.

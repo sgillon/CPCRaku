@@ -11,7 +11,8 @@ namespace CPCRaku;
 /// Runs the machine in a window at the CPC's 50.08 frames a second, with
 /// sound. F11 or Alt+Enter toggles full screen; closing the window, or
 /// Back + Start held on a gamepad for a second, quits. Esc is the CPC's ESC
-/// key.
+/// key. F8 dumps the machine's state, F9 pauses, F10 starts the software
+/// again, and F12 saves a screenshot.
 /// </summary>
 /// <remarks>
 /// <para>The sound card sets the pace: each frame's samples are queued, then
@@ -37,8 +38,9 @@ internal static unsafe class WindowMode
     private const ulong WarpSliceNs = 15_000_000;
 
     /// <param name="maxFrames">Stop after this many frames (0 = run until quit).</param>
+    /// <param name="name">What's running (the image or playlist), for the names of screenshots and dumps.</param>
     public static int Run(GameSession session, int scale, long maxFrames, string? screenshotPath,
-        string? typeText, long typeAt)
+        string? typeText, long typeAt, string name)
     {
         var machine = session.Machine;
         var autoStart = session.AutoStart;
@@ -52,7 +54,7 @@ internal static unsafe class WindowMode
         var withNotice = new FrameBuffer(Screen.Width, Screen.Height);
         SDL_StartTextInput(video.Window);
 
-        bool quit = false;
+        bool quit = false, restart = false;
         int quitHeld = 0;
         ulong nextFrame = SDL_GetTicksNS();
         while (!quit)
@@ -71,6 +73,24 @@ internal static unsafe class WindowMode
                          (e.key.scancode == SDL_Scancode.SDL_SCANCODE_RETURN && (e.key.mod & SDL_Keymod.SDL_KMOD_ALT) != 0)):
                         video.ToggleFullscreen();
                         continue;
+                    case SDL_EventType.SDL_EVENT_KEY_DOWN when !e.key.repeat && e.key.scancode == SDL_Scancode.SDL_SCANCODE_F8:
+                        Dump(session, name);
+                        continue;
+                    case SDL_EventType.SDL_EVENT_KEY_DOWN when !e.key.repeat && e.key.scancode == SDL_Scancode.SDL_SCANCODE_F9:
+                        session.Paused = !session.Paused;
+                        Console.WriteLine($"[frame {machine.Frame}] {(session.Paused ? "Paused" : "Carrying on")}.");
+                        nextFrame = SDL_GetTicksNS();
+                        continue;
+                    case SDL_EventType.SDL_EVENT_KEY_DOWN when !e.key.repeat && e.key.scancode == SDL_Scancode.SDL_SCANCODE_F10:
+                        restart = true;
+                        continue;
+                    case SDL_EventType.SDL_EVENT_KEY_DOWN when !e.key.repeat && e.key.scancode == SDL_Scancode.SDL_SCANCODE_F12:
+                        Screenshot(session, name);
+                        continue;
+                    case SDL_EventType.SDL_EVENT_KEY_DOWN or SDL_EventType.SDL_EVENT_KEY_UP when e.key.scancode is
+                        SDL_Scancode.SDL_SCANCODE_F8 or SDL_Scancode.SDL_SCANCODE_F9 or
+                        SDL_Scancode.SDL_SCANCODE_F10 or SDL_Scancode.SDL_SCANCODE_F12:
+                        continue;
                 }
                 keyboard.Handle(e);
             }
@@ -83,11 +103,23 @@ internal static unsafe class WindowMode
             quitHeld = comboDown ? quitHeld + 1 : 0;
             if (quitHeld >= QuitHoldFrames) quit = true;
 
-            if (session.RestartIfNeeded())
+            if (restart ? session.Restart() : session.RestartIfNeeded())
             {
                 machine = session.Machine;
                 autoStart = session.AutoStart;
                 video.SetTitle(Title(machine));
+                machine.Keyboard.ReleaseAll();
+            }
+            restart = false;
+
+            if (session.Paused)
+            {
+                // Paused: keep showing the picture (and the lights, notices
+                // and status lines), but run nothing and play nothing.
+                video.Present(session.Picture(autoStart?.Hidden == true ? black : machine.Picture, withNotice));
+                SDL_DelayNS((ulong)FrameNs);
+                nextFrame = SDL_GetTicksNS();
+                continue;
             }
 
             if (autoStart?.Hidden == true)
@@ -163,7 +195,51 @@ internal static unsafe class WindowMode
         return 0;
     }
 
-    private static string Title(CpcMachine machine) => $"CPCRaku - CPC {machine.Model.DisplayName()}";
+    private static string Title(CpcMachine machine) => $"CPCRaku {RunLog.Version} - CPC {machine.Model.DisplayName()}";
+
+    /// <summary>F12: the picture as a PNG in the screenshots folder.</summary>
+    private static void Screenshot(GameSession session, string name)
+    {
+        try
+        {
+            string path = Path.Combine(AppFolders.Writable("screenshots"), $"{AppFolders.SafeName(name)}-{AppFolders.Stamp()}.png");
+            PngWriter.Write(path, session.Machine.Picture, scaleY: 2);
+            Console.WriteLine($"[frame {session.Machine.Frame}] Screenshot saved as {path}.");
+            session.Status($"Screenshot saved: {Path.GetFileName(path)}", always: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"Couldn't save a screenshot: {ex.Message}");
+            session.Status("Couldn't save a screenshot (see the log)", always: true);
+        }
+    }
+
+    /// <summary>
+    /// F8: the machine's state (see <see cref="StateDump"/>) in a folder of
+    /// its own in the dumps folder, with a copy of the log so far, ready to
+    /// send with a bug report.
+    /// </summary>
+    private static void Dump(GameSession session, string name)
+    {
+        try
+        {
+            string folder = Path.Combine(AppFolders.Writable("dumps"), $"{AppFolders.SafeName(name)}-{AppFolders.Stamp()}");
+            Console.WriteLine($"[frame {session.Machine.Frame}] Machine state dumped to {folder}.");
+            StateDump.Write(session.Machine, folder);
+            if (RunLog.Path is { } log)
+            {
+                using var from = new FileStream(log, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                using var to = File.Create(Path.Combine(folder, "log.txt"));
+                from.CopyTo(to);
+            }
+            session.Status($"Machine state dumped: {Path.GetFileName(folder)}", always: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"Couldn't dump the machine's state: {ex.Message}");
+            session.Status("Couldn't dump the machine's state (see the log)", always: true);
+        }
+    }
 
     /// <summary>True while the tape motor runs with tape left to play.</summary>
     private static bool TapeLoading(CpcMachine machine) =>

@@ -191,6 +191,19 @@ so their side B starts at once.
 (When the instant trap turns the tape over, the new side doesn't wait:
 the firmware is reading it.)
 
+## Running out
+
+When the last tape has played to its end and the software goes on
+reading it, the player is told: the tape image may be missing a side, or
+be incomplete. `CpcMachine.TapesRanOut` is raised once, when for 2 seconds
+the motor has stayed on at the end, the cassette input has been read with
+interrupts off, and no interrupt has been taken. That's a loader waiting
+for more. A game that leaves the motor on after loading doesn't set it
+off, as it isn't reading the tape with interrupts off. Given all their
+sides, no sample tape sets it off. A.P.B. given only side A does, as it
+asks for side B, and the session shows a notice saying to put both sides
+in a zip or a playlist.
+
 ## Not done yet
 
 - Rewinds: the rules in

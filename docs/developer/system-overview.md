@@ -107,7 +107,10 @@ A firmware call replaces a hint. `GameSession` (in `Launch`) acts on them:
 
 Notices are drawn over the bottom of the picture in the CPC's own font
 (`Notice`, from the firmware ROM at &3800) for 10 seconds, and printed on
-the console.
+the console. The same session (`GameSession`) draws the disk and tape
+lights in the top right corner, and with `--verbose` status lines in the
+top left (`Overlay`). Its times are the player's in a window, as the CPC's
+time races while a tape loads, and the CPC's in headless runs and tests.
 
 ## I/O ports
 
