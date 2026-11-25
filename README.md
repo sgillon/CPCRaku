@@ -1,22 +1,20 @@
-# CPCRaku
+﻿# CPCRaku
 
-An emulator for the Amstrad CPC 6128 and CPC 464 (with or without the DDI-1 disk interface), written in C# / .NET 10
+An emulator for the Amstrad CPC 6128 and CPC 464, written in C# / .NET 10
 with SDL3, for Windows and Linux.
 
 **The objective: to make using the Amstrad CPC as much like using a console
 as possible.** It isn't meant to be an authentic CPC experience. It's meant
-to just work:
+to just work and take as much friction as possible out of playing your games:
 
-- The game starts from the launcher, with no typing.
-- You never handle a disk or a tape.
+- Games start automatically when the emulator is launched, with no typing.
+- Disks and tapes swap automatically when the game asks for them.
 - Saving just works, and your save is there next time.
-- You can play from a gamepad.
 - When something can't work, CPCRaku says why.
 
 Authenticity, exact timing and matching the hardware for its own sake are
-not goals. Like its siblings [MZRaku](https://github.com/sgillon/MZRaku) and
-APVSRaku, it aims to be the easiest CPC emulator to launch games from,
-especially from a front end such as LaunchBox:
+not goals. Like its sibling [MZRaku](https://github.com/sgillon/MZRaku), it aims to be and easy way to load and play 
+your games, especially from a front end such as LaunchBox:
 
 - Give it a disk or tape image (or a `.zip`, or an `.m3u` playlist of
   several), and the game starts with no typing and no disk or tape
@@ -36,11 +34,10 @@ new.** Give it a `.dsk`, a `.cdt`, a `.zip` or an `.m3u` playlist, and it
 picks the program, types the command behind a black screen, and shows the
 game as it starts. Tapes in the firmware's format load instantly. Tapes
 with their own loaders play at top speed, showing their loading screens,
-and the next side goes in by itself when one ends. Saved games go in `saves\` next to CPCRaku, whether the game saves
-files, writes to the disk itself, or (with a game profile) asks for a save
-disk of its own. Gamepads are
-the CPC's joysticks. The plan is in [docs/roadmap.md](docs/roadmap.md), and the
-reasoning behind it in
+and the next side goes in by itself when one ends. Saved games go in `saves\` 
+next to CPCRaku, whether the game savesfiles, writes to the disk itself, or (with 
+a game profile) asks for a save disk of its own. Gamepads are the CPC's joysticks. 
+The plan is in [docs/roadmap.md](docs/roadmap.md), and thereasoning behind it in
 [docs/feasibility-and-architecture.md](docs/feasibility-and-architecture.md).
 
 ```

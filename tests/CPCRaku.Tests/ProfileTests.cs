@@ -45,7 +45,7 @@ public class IniFileTests
 public class GameProfileTests
 {
     private static GameProfile Parse(string text, List<string>? warnings = null) =>
-        GameProfile.Parse(text, @"profiles\Test.ini", m => (warnings ?? throw new Xunit.Sdk.XunitException(m)).Add(m));
+        GameProfile.Parse(text, Path.Combine("profiles", "Test.ini"), m => (warnings ?? throw new Xunit.Sdk.XunitException(m)).Add(m));
 
     [Fact]
     public void Reads_every_setting()
