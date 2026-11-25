@@ -95,7 +95,10 @@ foreach ($rid in @('win-x64', 'linux-x64')) {
         if ($rid -like 'linux-*') { Write-Warning 'No WSL: the Linux build goes in a zip, and testers must chmod +x CPCRaku.' }
         # Windows' own tar (bsdtar) writes a zip with / in its paths, as zips
         # should have; Compress-Archive in Windows PowerShell writes \.
-        Invoke-Checked 'Making the zip' { tar.exe -a -c -f $zip -C $artifacts $name }
+        # By its full path: started from Git Bash, "tar.exe" would be Git's GNU
+        # tar, which can't make zips.
+        $bsdtar = Join-Path $env:SystemRoot 'System32\tar.exe'
+        Invoke-Checked 'Making the zip' { & $bsdtar -a -c -f $zip -C $artifacts $name }
         Write-Host "Made $zip"
     }
 }

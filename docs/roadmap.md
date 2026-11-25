@@ -379,7 +379,7 @@ and per-game key and gamepad mapping) wait: the defaults work well.
   with their stack traces, and the error box says where it is. If the
   folder can't be written to, the user's local application data folder
   is used.
-- Done: the version (0.5.1) in the window title and `--version`.
+- Done: the version (0.5.1-experimental) in the window title and `--version`.
 - Done: disk and tape lights in the top right corner, while one is in use
   and for 4 seconds after one goes in, saying which ("Disk 2/3", "Tape
   1/2", "Save disk"). Each stays lit for at least 0.3 seconds of the
@@ -405,7 +405,10 @@ and per-game key and gamepad mapping) wait: the defaults work well.
   [making-a-profile.md](making-a-profile.md), shipped as `PROFILES.md`.
 - Checked: both packages unpack and run (the version, the ROM check, a
   headless run of Ghostbusters, and on Linux a window on SDL's dummy
-  driver, in WSL). To do: the Linux build in a real window (WSLg), by hand.
+  driver, in WSL).
+- Checked by hand: the Linux build in a window under WSLg, as on Windows.
+- Released 2026-11-25 as v0.5.1-experimental, a GitHub pre-release with
+  both archives.
 - Tests: 352.
 
 ## v0.6: protection and swapping
