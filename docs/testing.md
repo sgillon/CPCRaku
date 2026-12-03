@@ -50,6 +50,8 @@ Run `CPCRaku --help` to see all the options.
 | F10 | Start the game again from the beginning (a reset). |
 | F12 | Save a screenshot, in the `screenshots` folder. |
 | F8 | Save the machine's state for a bug report (see below). |
+| Page Down | Put in the next disk, or the tape's next side, if the game asks for it and CPCRaku hasn't changed it by itself. |
+| Page Up | Put the disk, or tape side, before back in. |
 | Close the window, or hold Back + Start for a second | Quit. |
 
 CPCRaku is a CPC 6128 unless told otherwise. For a 464, add
@@ -71,7 +73,8 @@ CPCRaku is a CPC 6128 unless told otherwise. For a 464, add
 ## What doesn't work yet
 
 - Some copy-protected disks, and games that start from CP/M (`|CPM`).
-- Some games that ask you to change disks don't yet change by themselves.
+- Some games that ask you to change disks don't yet change by themselves:
+  use Page Down, and please report the game.
 - Tapes with their own fast loaders load at their real speed, though
   CPCRaku runs flat out while they do.
 - There's no way yet to change the keys or gamepad buttons.

@@ -32,7 +32,7 @@ This is a list of all of the games tested so far with CPCRaku, as of
 | The Lords of Midnight | Beyond Software | Disk | 1 | ANY | Yes | Y | | Yes is G and no is J. Game numbers have two digits (00 to 19). |
 | Mission Genocide | Rotovision | Disk | 1 | ANY | Starts | N/A | | |
 | The Pawn | Rainbird | Disk | 2 | ANY | Yes | Y | Pawn, The.ini | |
-| Pinball Dreams | BG Games | Disk | 2 | 6128 | Partly | N/A | | Doesn't change to disk 2 by itself yet (v0.6). |
+| Pinball Dreams | BG Games | Disk | 2 | 6128 | No | N/A | | The intro works, but the picture rolls once a table has loaded (to investigate in v0.6). Use Page Down when it asks for disk 2. |
 | Pirates! | Microprose | Disk | 2 | 6128 | Yes | Y | Pirates.ini | |
 | Platoon | Ocean | Disk | 1 | ANY | Starts | N/A | | |
 | Prehistorik 2 | Titus | Disk | 1 | 6128? | Starts | N/A | | |
@@ -41,7 +41,7 @@ This is a list of all of the games tested so far with CPCRaku, as of
 | Rolling Thunder | US Gold | Disk | 1 | ANY | Starts | N/A | | |
 | Shadow Dancer | US Gold | Disk | 1 | ANY | Starts | N/A | | |
 | The Shadows of Sergoth | Christophe Petit/Kukulcan | Disk | 2 | 6128 | Yes | Y | Shadows of Sergoth, The.ini | |
-| Summer Games | US Gold | Disk | 2 | ANY | Partly | N/A | | Doesn't yet change to disk 2 by itself (v0.6). |
+| Summer Games | US Gold | Disk | 2 | ANY | Yes | N/A | | Use Page Down when it asks for disk 2. It doesn't change by itself yet (v0.6). |
 | Super Cauldron | Titus | Disk | 1 | ANY | Yes | N/A | | Runs on CPC464, but can use the extra memory on CPC6128 if present |
 | Switchblade | Gremlin Graphics | Disk | 1 | ANY | Yes | N/A | | Runs without music on CPC464 |
 | Yes, Prime Minister | Mosaic Publishing | Disk | 2 | ANY | Yes | N/A | | |

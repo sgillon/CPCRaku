@@ -141,6 +141,22 @@ public sealed class CpcMachine : IIoBus
         return true;
     }
 
+    /// <summary>
+    /// Puts a tape (or side) in for the player (Page Up and Page Down),
+    /// rewound, waiting for the CPC to read it as a side that goes in by
+    /// itself does.
+    /// </summary>
+    /// <param name="tape">An index into <see cref="Tapes"/>.</param>
+    public void ChangeTape(int tape)
+    {
+        if ((uint)tape >= (uint)Tapes.Count) throw new ArgumentOutOfRangeException(nameof(tape));
+        CurrentTape = tape;
+        Tape.Insert(Tapes[tape]);
+        Tape.WaitingForPlay = true;
+        _ranOutReported = false;
+        TapeChanged?.Invoke(tape);
+    }
+
     /// <summary>Notices software on a 464 that seems to want a 6128.</summary>
     public ModelCheck ModelCheck { get; }
 

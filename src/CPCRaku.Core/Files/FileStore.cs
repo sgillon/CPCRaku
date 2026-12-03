@@ -205,6 +205,25 @@ public sealed class FileStore
         Choose(name, name.User ?? defaultUser, forWriting: true, context);
     }
 
+    /// <summary>
+    /// Puts a disk in drive A for the player (Page Up and Page Down), for
+    /// games whose disk changes CPCRaku can't see. The disk stays for the
+    /// game's next look at drive A: the choosers aren't asked then, so a key
+    /// press or a check made again doesn't move it on. Only a file that isn't
+    /// on it goes to the choosers as usual.
+    /// </summary>
+    /// <param name="disk">An index into <see cref="Disks"/>.</param>
+    public void ChangeDiskByHand(int disk)
+    {
+        if ((uint)disk >= (uint)Disks.Count) throw new ArgumentOutOfRangeException(nameof(disk));
+        _changedByHand = true;
+        if (disk == _currentDisk) return;
+        Log?.Invoke($"Disk {disk + 1} ({Disks[disk].Name}) is now in drive A: the player put it in.");
+        CurrentDisk = disk;
+    }
+
+    private bool _changedByHand;
+
     private void Choose(AmsdosName name, int user, bool forWriting, OpenContext context)
     {
         var files = new List<DiskCopies>();
@@ -216,6 +235,12 @@ public sealed class FileStore
         bool saved = name.Extensions.Any(ext => _saves.ContainsKey(new FileKey(user, name.Name, ext)));
         var request = new DiskRequest(name, user, forWriting, _currentDisk, GameDisks, SaveDisk, files, saved,
             context.PlayerPressed, context.Printed);
+
+        // The player just put this disk in: it stays, if the file's on it (or
+        // the game is writing, or the file isn't on any disk).
+        bool byHand = _changedByHand;
+        _changedByHand = false;
+        if (byHand && (forWriting || saved || files.Count == 0 || request.OnCurrentDisk)) return;
 
         foreach (var chooser in Choosers)
         {
@@ -234,6 +259,12 @@ public sealed class FileStore
     /// <param name="sectorId">The sector ID asked for.</param>
     public void ChooseForSector(int cylinder, int head, byte sectorId, bool write, OpenContext context)
     {
+        if (_changedByHand)
+        {
+            _changedByHand = false;   // the disk the player put in stays (see ChangeDiskByHand)
+            return;
+        }
+
         var format = AmsdosDirectory.FormatOf(Disks[_currentDisk]);
         bool directory = !write && head == 0 && format switch
         {

@@ -220,6 +220,57 @@ public class GameSessionTests
         Assert.Contains(Overlay.DiskColour, frame.Pixels);
     }
 
+    [Fact]
+    public void Page_Down_and_Page_Up_change_the_disk()
+    {
+        var disk2 = DiskBuilder.AmsdosData();
+        var session = Start(CpcModel.Cpc6128, verbose: false, null, notice: null, LoadsAFile, disk2);
+        var store = session.Machine.Files!.Store;
+
+        Assert.True(session.ChangeMedia(+1));
+        Assert.Equal(1, store.CurrentDisk);
+        Assert.Same(disk2, session.Machine.Fdc!.Drives[0].Disk);
+        Assert.Contains("Disk 2 of 2 in drive A", session.StatusLines);
+
+        Assert.False(session.ChangeMedia(+1));
+        Assert.Contains("Disk 2 is the last disk", session.StatusLines);
+        Assert.True(session.ChangeMedia(-1));
+        Assert.Equal(0, store.CurrentDisk);
+        Assert.False(session.ChangeMedia(-1));
+        Assert.Contains("Disk 1 is the first disk", session.StatusLines);
+    }
+
+    [Fact]
+    public void With_one_disk_there_is_nothing_to_change_to()
+    {
+        var session = Start(CpcModel.Cpc6128, verbose: false, null, notice: null, LoadsAFile);
+        Assert.False(session.ChangeMedia(+1));
+        Assert.Contains("There's only one disk or tape to use", session.StatusLines);
+    }
+
+    [Fact]
+    public void Page_Down_and_Page_Up_change_the_tape_side()
+    {
+        // A tape that's only a tone: ZXTape! 1.20, then block &12 (2,168 µs pulses, 16 of them).
+        byte[] cdt = [.. "ZXTape!"u8, 0x1A, 1, 20, 0x12, 0x78, 0x08, 0x10, 0x00];
+        var sides = new[] { CdtImage.Parse(cdt, "a.cdt"), CdtImage.Parse(cdt, "b.cdt") };
+        var session = new GameSession(m =>
+        {
+            var machine = TestMachines.Create(m);
+            machine.UseTapes(sides);
+            return (machine, null);
+        }).Begin(CpcModel.Cpc464);
+
+        Assert.True(session.ChangeMedia(+1));
+        Assert.Equal(1, session.Machine.CurrentTape);
+        Assert.Same(sides[1], session.Machine.Tape.Tape);
+        Assert.Equal(0, session.Machine.Tape.Position);
+        Assert.Contains("Tape 2 of 2 in, rewound", session.StatusLines);
+        Assert.False(session.ChangeMedia(+1));
+        Assert.True(session.ChangeMedia(-1));
+        Assert.Equal(0, session.Machine.CurrentTape);
+    }
+
     [Theory]
     [InlineData(CpcModel.Cpc6128, 128)]
     [InlineData(CpcModel.Cpc464, 64)]

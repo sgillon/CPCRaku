@@ -120,11 +120,22 @@ changes disk here. Once the choosers have answered, presses and printed
 text count afresh. Without that, one press would change disk again on the
 next read.
 
+### Changing disks by hand
+
+Page Down and Page Up (`GameSession.ChangeMedia`) call
+`FileStore.ChangeDiskByHand`, which puts the disk in and sets a flag. The
+game's next look at drive A clears the flag without asking the choosers:
+a sector request, or a file open when the file is on that disk (or is
+being written, or is saved, or isn't on any disk). So a key press, or a
+check made again, doesn't move the player's disk straight on. A file
+open for a file that's only on another disk goes to the choosers as
+usual. Without a store (`--traps=off`), only tapes can be changed by
+hand.
+
 ### Not yet done
 
 - Swapping by sector ID, for loaders that read sectors from the other
   side without first reading its directory.
-- Hotkeys to change disk by hand.
 
 ## The traps
 

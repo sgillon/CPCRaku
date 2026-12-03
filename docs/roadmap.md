@@ -289,7 +289,7 @@ to a game.
   Pawn's profile (shipped) changes to side 2 on one key, and the game
   saves and restores through `saves\`.
 - Not done (later, if games need them): swapping disks by sector ID for
-  loaders that bypass AMSDOS, and disk hotkeys.
+  loaders that bypass AMSDOS. (Disk hotkeys came in v0.6.)
 
 ## v0.5: tape and the 464
 
@@ -427,18 +427,38 @@ saving to tape.
   Year's disk version saves to tape, so its saves never reach AMSDOS. The
   trap has to be on the cassette manager's own routines, wherever the
   jumpblock points.
-- **Pinball Dreams (2019, BG Games): its disk change.** With `next disk on
-  any press`, it still never changes to disk 2 (the user's testing,
-  2026-12-03). Only `DISC.BIN` loads through AMSDOS. Everything after that
-  comes through the game's own disk code, and disk 2 has no AMSDOS files.
-  Both disks have the same layout: tracks 0 and 1 have IDs &C1 to &C9, and
-  tracks 2 to 39 have 10 sectors (IDs 1 to 10, staggered). So swapping by
-  sector ID can't tell them apart. Next: trace which sectors it reads after
-  asking for disk 2, to find its disk check. Its profile stays unshipped
-  until then.
-  Its intro screens use CRTC tricks that rely on how an analogue monitor
-  shows the signal. They're said to work only on real hardware, and
-  accuracy isn't the aim, so they're out of scope.
+- Done: **changing disks and tapes by hand** (2026-12-03, the user's
+  idea and keys). However hard we try, not every game's changes can be
+  seen. Page Down puts in the next game disk, or the next tape side,
+  rewound, and Page Up the one before. It stops at the first and last
+  (the save disk is left out, as the game asks for that). A status line
+  always says what happened, and the light shows which is in. The disk
+  the player puts in stays for the game's next look at drive A: neither
+  a key press nor a check made again moves it on, so the automatic rules
+  don't undo it. Only a file that isn't on it still puts in the disk that
+  has it. These keys aren't CPC keys. They're kept apart from the F-key
+  hotkeys because they work the emulated machine, not the host. Ctrl and
+  the cursor keys were considered, but both are CPC keys that games use.
+  A gamepad button combination for this comes with the controls work.
+- **Pinball Dreams (2019, BG Games): doesn't work yet; to investigate**
+  (the user's testing, 2026-12-03).
+  - **The picture rolls once a table has loaded,** so the game can't be
+    played. In WinAPE it plays. The intro screens, with their CRTC tricks,
+    look the same as in WinAPE. Likely the game reprograms the CRTC each
+    frame (split screens, or moving the VSYNC) in a way our CRTC or
+    monitor sync doesn't follow, so the monitor loses its lock. To look
+    at: the CRTC type WinAPE emulates and the type-specific behaviour
+    (VSYNC length in R3, R4 and R7 changed mid-frame, R9 and R5), and how
+    `Screen` decides a frame is complete. A trace of the CRTC writes in
+    one frame, compared with WinAPE, is the place to start.
+  - **Its disk change:** done by hand with Page Down when it asks for
+    disk 2. It never changes by itself, even with `next disk on any press`,
+    so the user removed its profile. Only `DISC.BIN` loads through AMSDOS.
+    Everything after that comes through the game's own disk code, and disk
+    2 has no AMSDOS files. Both disks have the same layout: tracks 0 and 1
+    have IDs &C1 to &C9, and tracks 2 to 39 have 10 sectors (IDs 1 to 10,
+    staggered). So swapping by sector ID can't tell them apart. Next: trace
+    which sectors it reads after asking for disk 2, to find its disk check.
 
 **Done when** the two CP/M titles, Robocop, Rolling Thunder, Super Cauldron
 and Prehistorik 2 boot, Summer Games changes disks by itself, and a file

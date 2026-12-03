@@ -160,7 +160,7 @@ public sealed class GameSession(Func<CpcModel, (CpcMachine Machine, AutoStarter?
             store.CurrentDiskChanged += disk =>
             {
                 _diskChangedUntil = Now + ChangeShownMilliseconds;
-                Status($"Disk {disk + 1} in drive A: {store.Disks[disk].Name}");
+                if (!_changingByHand) Status($"Disk {disk + 1} in drive A: {store.Disks[disk].Name}");
             };
             files.FileEvent += e =>
             {
@@ -186,7 +186,7 @@ public sealed class GameSession(Func<CpcModel, (CpcMachine Machine, AutoStarter?
         machine.TapeChanged += tape =>
         {
             _tapeChangedUntil = Now + ChangeShownMilliseconds;
-            Status($"Tape {tape + 1} in: {machine.Tapes[tape].Name}");
+            if (!_changingByHand) Status($"Tape {tape + 1} in: {machine.Tapes[tape].Name}");
         };
         machine.Cassette.FileFound += name => Status($"Loading {name} from the tape");
         machine.TapesRanOut += () =>
@@ -200,6 +200,61 @@ public sealed class GameSession(Func<CpcModel, (CpcMachine Machine, AutoStarter?
         };
 
         if (AutoStart?.Notice is { } notice) Tell(notice);
+    }
+
+    private bool _changingByHand;
+
+    /// <summary>
+    /// The player changing disks or tapes (Page Down for the next, Page Up
+    /// for the one before), for games whose changes CPCRaku can't see. With
+    /// several game disks, it changes the disk in drive A (the save disk is
+    /// left out, as the game asks for that); otherwise, with several tapes or
+    /// sides, the tape. It stops at the first and last, and says so.
+    /// </summary>
+    /// <param name="step">+1 for the next, -1 for the one before.</param>
+    /// <returns>True if something changed.</returns>
+    public bool ChangeMedia(int step)
+    {
+        var machine = Machine;
+        string? text = null;
+        bool changed = false;
+        _changingByHand = true;
+        try
+        {
+            if (machine.Files?.Store is { GameDisks: > 1 } store)
+            {
+                int current = store.SaveDiskIn ? store.GameDisks : store.CurrentDisk;
+                int target = current + step;
+                if (target < 0) text = "Disk 1 is the first disk";
+                else if (target >= store.GameDisks) text = $"Disk {store.GameDisks} is the last disk";
+                else
+                {
+                    store.ChangeDiskByHand(target);
+                    text = $"Disk {target + 1} of {store.GameDisks} in drive A";
+                    changed = true;
+                }
+            }
+            else if (machine.Tapes.Count > 1)
+            {
+                int target = machine.CurrentTape + step;
+                if (target < 0) text = "Tape 1 is the first tape";
+                else if (target >= machine.Tapes.Count) text = $"Tape {machine.Tapes.Count} is the last tape";
+                else
+                {
+                    machine.ChangeTape(target);
+                    Log?.Invoke($"[frame {machine.Frame}] Tape {target + 1} ({machine.Tapes[target].Name}) is now in: the player put it in.");
+                    text = $"Tape {target + 1} of {machine.Tapes.Count} in, rewound";
+                    changed = true;
+                }
+            }
+            else text = "There's only one disk or tape to use";
+        }
+        finally
+        {
+            _changingByHand = false;
+        }
+        Status(text, always: true);
+        return changed;
     }
 
     /// <summary>Shows a notice for the player, in a box along the bottom, for <see cref="NoticeMilliseconds"/>.</summary>

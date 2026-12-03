@@ -12,7 +12,8 @@ namespace CPCRaku;
 /// sound. F11 or Alt+Enter toggles full screen; closing the window, or
 /// Back + Start held on a gamepad for a second, quits. Esc is the CPC's ESC
 /// key. F8 dumps the machine's state, F9 pauses, F10 starts the software
-/// again, and F12 saves a screenshot.
+/// again, and F12 saves a screenshot. Page Down puts in the next disk (or
+/// tape side) and Page Up the one before, for disk changes CPCRaku misses.
 /// </summary>
 /// <remarks>
 /// <para>The sound card sets the pace: each frame's samples are queued, then
@@ -87,9 +88,16 @@ internal static unsafe class WindowMode
                     case SDL_EventType.SDL_EVENT_KEY_DOWN when !e.key.repeat && e.key.scancode == SDL_Scancode.SDL_SCANCODE_F12:
                         Screenshot(session, name);
                         continue;
+                    case SDL_EventType.SDL_EVENT_KEY_DOWN when !e.key.repeat && e.key.scancode == SDL_Scancode.SDL_SCANCODE_PAGEDOWN:
+                        session.ChangeMedia(+1);
+                        continue;
+                    case SDL_EventType.SDL_EVENT_KEY_DOWN when !e.key.repeat && e.key.scancode == SDL_Scancode.SDL_SCANCODE_PAGEUP:
+                        session.ChangeMedia(-1);
+                        continue;
                     case SDL_EventType.SDL_EVENT_KEY_DOWN or SDL_EventType.SDL_EVENT_KEY_UP when e.key.scancode is
                         SDL_Scancode.SDL_SCANCODE_F8 or SDL_Scancode.SDL_SCANCODE_F9 or
-                        SDL_Scancode.SDL_SCANCODE_F10 or SDL_Scancode.SDL_SCANCODE_F12:
+                        SDL_Scancode.SDL_SCANCODE_F10 or SDL_Scancode.SDL_SCANCODE_F12 or
+                        SDL_Scancode.SDL_SCANCODE_PAGEUP or SDL_Scancode.SDL_SCANCODE_PAGEDOWN:
                         continue;
                 }
                 keyboard.Handle(e);

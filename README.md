@@ -87,6 +87,12 @@ ESC key, so close the window (or hold Back + Start on a gamepad) to quit.
 | F9 | Pause, and carry on |
 | F10 | Start the game again from the beginning |
 | F12 | Save a screenshot, in `screenshots\` |
+| Page Down | Put in the next disk, or the tape's next side |
+| Page Up | Put the disk, or tape side, before back in |
+
+Page Down and Page Up are for a game that asks for another disk or side
+when CPCRaku hasn't changed it by itself. The disk light (or tape light)
+shows which is in.
 
 While a disk or tape is in use, a light in the top right corner says so,
 and which disk or tape is in ("Disk 2/3"). When something may not work, a

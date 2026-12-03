@@ -209,6 +209,42 @@ public class FileStoreTests
         Assert.Equal(0, store.CurrentDisk);
     }
 
+    /// <summary>Page Up and Page Down: the disk the player puts in stays for the game's next look.</summary>
+    [Fact]
+    public void A_disk_put_in_by_hand_stays_for_the_next_look()
+    {
+        var store = new FileStore([
+            DiskBuilder.AmsdosData(("ID.BIN", Binary("ID.BIN", 1, 1)), ("A.BIN", Binary("A.BIN", 9))),
+            DiskBuilder.AmsdosData(("ID.BIN", Binary("ID.BIN", 2, 1)))]);
+        store.Choosers.Insert(0, new ProfileDiskChooser(new GameProfile { Name = "Test", Path = "test.ini", NextDiskOnAnyPress = true }));
+        var pressed = new OpenContext(true, "");
+        StoredFile? OpenPressed(string name) => store.Open(AmsdosName.Parse(name)!, 0, pressed);
+
+        // A press, then a disk check, would move it on: not straight after the player's change.
+        store.ChangeDiskByHand(1);
+        Assert.Equal(2, OpenPressed("ID.BIN")!.Data[0]);
+        Assert.Equal(1, store.CurrentDisk);
+        Assert.Equal(1, OpenPressed("ID.BIN")!.Data[0]);   // the next look, as usual
+        Assert.Equal(0, store.CurrentDisk);
+
+        // Nor does the same check made again (the repeated-open rule).
+        store.ChangeDiskByHand(0);
+        Assert.Equal(1, Open(store, "ID.BIN")!.Data[0]);
+        Assert.Equal(0, store.CurrentDisk);
+
+        // Or a directory read after a press.
+        store.ChangeDiskByHand(1);
+        store.ChooseForSector(0, 0, 0xC1, false, pressed);
+        Assert.Equal(1, store.CurrentDisk);
+        store.ChooseForSector(0, 0, 0xC1, false, pressed);
+        Assert.Equal(0, store.CurrentDisk);
+
+        // A file that isn't on it still puts in the disk that has it.
+        store.ChangeDiskByHand(1);
+        Assert.NotNull(Open(store, "A.BIN"));
+        Assert.Equal(0, store.CurrentDisk);
+    }
+
     /// <summary>Prompts and presses are for game profiles: the standard rules ignore them.</summary>
     [Fact]
     public void A_key_press_alone_changes_no_disk()
