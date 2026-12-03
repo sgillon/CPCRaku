@@ -14,7 +14,7 @@ This is a list of all of the games tested so far with CPCRaku, as of
 | Deflektor | Gremlin Graphics | Tape | 1 | ANY | Starts | N/A | | |
 | Elite | Firebird | Disk | 1 | ANY | Yes | Y | | |
 | Elite | Firebird | Tape | 1 | ANY | Yes | N | | Saving to tape comes in v0.6. |
-| Firelord | Hewson Consultants | Disk | 1 | ANY | Yes* | N/A | | *[cr Mickey] version goes to a blank screen following loading |
+| Firelord | Hewson Consultants | Disk | 1 | ANY | Yes* | N/A | | *The [cr Mickey] version goes to a blank screen after loading: its loader has a timing race that instant loading loses (the menu is drawn in black). Use the original. |
 | Football Manager | Addictive Games | Tape | 1 | ANY | Yes | N | | Saving to tape comes in v0.6. |
 | Footballer of the Year | Gremlin Graphics | Disk | 1 | ANY | Yes | N* | | *Tested disk version wants to save to tape (coming in v0.6) |
 | Formula One | CRL | Disk | 1 | ANY | Starts | ? | | |

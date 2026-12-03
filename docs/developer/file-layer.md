@@ -246,6 +246,26 @@ disk. The traps unscramble as they read and scramble as they write.
 
 When a protected program ends, BASIC wipes memory up to HIMEM.
 
+## Timing races
+
+An instant load changes when the software carries on, relative to the
+frame. Software with a race in it can then lose where it used to win.
+
+Firelord [cr Mickey] is one. Its loader sets pens 1 to 3 to black, loads
+the game, and the game sets its colours with SCR SET INK, which the
+firmware applies at the next frame flyback. About 17 ms later, the game
+turns interrupts off for good. With the traps, the load starts when the
+firmware reads the SPACE press, at the same point in every frame, and the
+flyback comes 1.2 ms too late: the menu is drawn in black. With real AMSDOS,
+the load ends where the disk's rotation puts it, and the flyback falls in
+time. The original release (Firelord (E)) has a different loader and works.
+
+Left alone for now (decided 2026-12-03). If more games turn up with races
+like this, one fix is to hand control back from a trapped load at a fixed
+point in the frame, such as just after a frame flyback. That would change
+the timing for every game, so the whole sample set would need checking
+again.
+
 ## Checking it
 
 - `--log-files` prints each file opened or saved through the traps, and
