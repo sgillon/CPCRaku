@@ -439,6 +439,12 @@ firmware) is there to load at the next start.
 - Launches cleanly from LaunchBox on Windows and Linux.
 - `settings.ini` documented.
 - Release packaging as in the sibling projects.
+- Display options, from testing in LaunchBox (2026-12-03):
+  - A choice of window size, 1x, 2x or 3x, easier to find than today's
+    `--display=N` (in `settings.ini`, and documented). Full screen keeps
+    filling the screen, as now (decided 2026-12-03).
+  - Scanlines, to break up the picture in full screen: a darker line
+    between the CPC's lines, which the picture already doubles. Optional.
 
 ## Later
 
