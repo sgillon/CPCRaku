@@ -19,7 +19,9 @@ left out too: names starting `POKE`, `CHEAT`, `TRAIN` or `HACK`, and the
    as an empty directory or only `.COM` and data files. Also for a disk with
    no AMSDOS directory but a CP/M boot sector (&41 on track 0).
 3. **`DISC` or `DISK`**, typed without an extension, so AMSDOS tries
-   blank, `.BAS` and `.BIN` in turn.
+   blank, `.BAS` and `.BIN` in turn. A hidden one counts here, as
+   `RUN"DISC` runs it anyway (The Shadows of Sergoth's `DISC.BAS` is
+   hidden).
 4. **The only `.BAS` file.**
 5. **A file named like the image:** a name of 4 or more characters that
    starts the normalised image name. To normalise, remove the bracketed and

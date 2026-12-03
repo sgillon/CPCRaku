@@ -427,6 +427,18 @@ saving to tape.
   Year's disk version saves to tape, so its saves never reach AMSDOS. The
   trap has to be on the cassette manager's own routines, wherever the
   jumpblock points.
+- **Pinball Dreams (2019, BG Games): its disk change.** With `next disk on
+  any press`, it still never changes to disk 2 (the user's testing,
+  2026-12-03). Only `DISC.BIN` loads through AMSDOS. Everything after that
+  comes through the game's own disk code, and disk 2 has no AMSDOS files.
+  Both disks have the same layout: tracks 0 and 1 have IDs &C1 to &C9, and
+  tracks 2 to 39 have 10 sectors (IDs 1 to 10, staggered). So swapping by
+  sector ID can't tell them apart. Next: trace which sectors it reads after
+  asking for disk 2, to find its disk check. Its profile stays unshipped
+  until then.
+  Its intro screens use CRTC tricks that rely on how an analogue monitor
+  shows the signal. They're said to work only on real hardware, and
+  accuracy isn't the aim, so they're out of scope.
 
 **Done when** the two CP/M titles, Robocop, Rolling Thunder, Super Cauldron
 and Prehistorik 2 boot, Summer Games changes disks by itself, and a file

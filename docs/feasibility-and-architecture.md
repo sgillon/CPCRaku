@@ -348,7 +348,8 @@ and `.BAK` extensions. The first rule that matches wins.
    CP/M files such as `.COM`): `|CPM`. CP/M game disks carry their own
    boot that starts the game.
 3. `DISC` or `DISK`, with a blank extension, `.BAS` or `.BIN`. `DISC` is
-   the CPC convention, and some publishers used `DISK`.
+   the CPC convention, and some publishers used `DISK`. Even a hidden
+   one counts, as AMSDOS runs it anyway.
 4. Exactly one `.BAS` file.
 5. A file whose name matches the image name. The image name is
    normalised: bracketed and parenthesised parts removed, then

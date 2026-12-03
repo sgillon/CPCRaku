@@ -26,22 +26,25 @@ This is a list of all of the games tested so far with CPCRaku, as of
 | The Hitchhiker's Guide to the Galaxy | Infocom | Disk | 1 | ANY | Yes | Y | | |
 | Karnov | Electric Dreams | Tape | 2 | ANY | Yes | N/A | | |
 | Killed Until Dead | US Gold | Disk | 2 | ANY | Yes | ? | | |
+| Konami's Ping Pong | Imagine | Disk | 1 | ANY | Yes | N/A | | |
 | Laser Squad | Blade Software | Disk | 1 | ANY | Yes | Y | | |
 | Laser Squad | Blade Software | Tape | 2 | ANY | Yes | N | | Saving to tape comes in v0.6. |
 | The Lords of Midnight | Beyond Software | Disk | 1 | ANY | Yes | Y | | Yes is G and no is J. Game numbers have two digits (00 to 19). |
 | Mission Genocide | Rotovision | Disk | 1 | ANY | Starts | N/A | | |
 | The Pawn | Rainbird | Disk | 2 | ANY | Yes | Y | Pawn, The.ini | |
-| Pirates | Microprose | Disk | 2 | 6128 | Yes | Y | Pirates.ini | |
+| Pinball Dreams | BG Games | Disk | 2 | 6128 | Partly | N/A | | Doesn't change to disk 2 by itself yet (v0.6). |
+| Pirates! | Microprose | Disk | 2 | 6128 | Yes | Y | Pirates.ini | |
 | Platoon | Ocean | Disk | 1 | ANY | Starts | N/A | | |
 | Prehistorik 2 | Titus | Disk | 1 | 6128? | Starts | N/A | | |
 | Road Runner | US Gold | Disk | 1 | ANY | Starts | N/A | | |
 | Robocop | Ocean | Disk | 1 | ANY | Starts | N/A | | |
 | Rolling Thunder | US Gold | Disk | 1 | ANY | Starts | N/A | | |
 | Shadow Dancer | US Gold | Disk | 1 | ANY | Starts | N/A | | |
+| The Shadows of Sergoth | Christophe Petit/Kukulcan | Disk | 2 | 6128 | Yes | Y | Shadows of Sergoth, The.ini | |
 | Summer Games | US Gold | Disk | 2 | ANY | Partly | N/A | | Doesn't yet change to disk 2 by itself (v0.6). |
-| Super Cauldron | Titus | Disk | 1 | 6128? | Starts | N/A | | |
-| Switchblade | Gremlin Graphics | Disk | 1 | 6128? | Starts | N/A | | |
-| Yes, Prime Minister | Mosaic Publishing | Disk | 2 | ANY | Starts | N/A | | |
+| Super Cauldron | Titus | Disk | 1 | ANY | Yes | N/A | | Runs on CPC464, but can use the extra memory on CPC6128 if present |
+| Switchblade | Gremlin Graphics | Disk | 1 | ANY | Yes | N/A | | Runs without music on CPC464 |
+| Yes, Prime Minister | Mosaic Publishing | Disk | 2 | ANY | Yes | N/A | | |
 
 ¹ The number of disk or tape sides the game comes on.
 

@@ -52,7 +52,9 @@ public static partial class AutoStart
             return new AutoStartChoice("|CPM\n", "no AMSDOS directory, but a CP/M boot sector");
 
         // 3. DISC or DISK: AMSDOS tries a blank extension, then .BAS, then .BIN.
-        if (runnable.FirstOrDefault(f => f.Name is "DISC" or "DISK") is { } disc)
+        // Hidden counts here: RUN"DISC runs a hidden file (The Shadows of Sergoth's).
+        if (directory.Files.FirstOrDefault(f => f.User == 0 && !IsCheat(f) && f.Name is "DISC" or "DISK"
+                && Runnable.Contains(f.Extension)) is { } disc)
             return new AutoStartChoice(RunCommand(disc.Name), $"{disc.FullName}: the conventional loader name");
 
         // 4. One BASIC program.

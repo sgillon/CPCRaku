@@ -140,6 +140,15 @@ public class AutoStartTests
         Assert.Equal("RUN\"GAME.BIN\n", AutoStart.Choose(disk, "x.dsk").Command);
     }
 
+    [Fact]
+    public void A_hidden_DISC_still_counts()
+    {
+        // The Shadows of Sergoth: a hidden DISC.BAS and one visible binary.
+        var disk = DiskBuilder.AmsdosData(("KEYS.BIN", Small));
+        DiskBuilder.SetDirectoryEntry(disk, 1, DiskBuilder.Entry(0, "DISC", "BAS", hidden: true));
+        Assert.Equal("RUN\"DISC\n", AutoStart.Choose(disk, "x.dsk").Command);
+    }
+
     [Theory]
     [InlineData("Bruce Lee (1984)(US Gold)[t SJG].dsk", "BRUCELEE")]
     [InlineData("Lords of Midnight, The (1985)(Beyond Software - Amsoft).zip", "LORDSOFMIDNIGHTTHE")]
