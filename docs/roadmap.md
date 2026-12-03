@@ -423,7 +423,10 @@ saving to tape.
   reads are trapped) and keep each file in `saves\<game>\`, as disk saves
   are. When the game reads the file back, serve the saved copy before the
   tape's own. A game with its own tape save routine gets a notice saying
-  the save can't be kept.
+  the save can't be kept. Disk games save to tape too: Footballer of the
+  Year's disk version saves to tape, so its saves never reach AMSDOS. The
+  trap has to be on the cassette manager's own routines, wherever the
+  jumpblock points.
 
 **Done when** the two CP/M titles, Robocop, Rolling Thunder, Super Cauldron
 and Prehistorik 2 boot, Summer Games changes disks by itself, and a file

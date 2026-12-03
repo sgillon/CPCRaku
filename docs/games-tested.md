@@ -7,23 +7,23 @@ This is a list of all of the games tested so far with CPCRaku, as of
 |---|---|---|---|---|---|---|---|---|
 | A.P.B. | Domark | Tape | 2 | ANY | Yes | N/A | | |
 | Batman | Ocean | Tape | 1 | ANY | Yes | N/A | | |
-| Blood Brothers | Gremlin Graphics | Tape | 1 | ANY | Starts | N/A | | |
-| Booty | Firebird | Tape | 1 | ANY | Starts | N/A | | |
-| Bruce Lee | US Gold | Disk | 1 | ANY | Starts | N/A | | |
-| Cobra Stallone | Ocean | Tape | 1 | ANY | Starts | N/A | | |
+| Blood Brothers | Gremlin Graphics | Tape | 1 | ANY | Yes | N/A | | |
+| Booty | Firebird | Tape | 1 | ANY | Yes | N/A | | |
+| Bruce Lee | US Gold | Disk | 1 | ANY | Yes | N/A | | |
+| Cobra | Ocean | Tape | 1 | ANY | Yes | N/A | | |
 | Deflektor | Gremlin Graphics | Tape | 1 | ANY | Starts | N/A | | |
 | Elite | Firebird | Disk | 1 | ANY | Yes | Y | | |
-| Elite | Firebird | Tape | 1 | ANY | Starts | N | | Saving to tape comes in v0.6. |
-| Firelord | Hewson Consultants | Disk | 1 | ANY | Starts | N/A | | |
+| Elite | Firebird | Tape | 1 | ANY | Yes | N | | Saving to tape comes in v0.6. |
+| Firelord | Hewson Consultants | Disk | 1 | ANY | Yes* | N/A | | *[cr Mickey] version goes to a blank screen following loading |
 | Football Manager | Addictive Games | Tape | 1 | ANY | Yes | N | | Saving to tape comes in v0.6. |
-| Footballer of the Year | Gremlin Graphics | Disk | 1 | ANY | Starts | ? | | |
+| Footballer of the Year | Gremlin Graphics | Disk | 1 | ANY | Yes | N* | | *Tested disk version wants to save to tape (coming in v0.6) |
 | Formula One | CRL | Disk | 1 | ANY | Starts | ? | | |
 | Gauntlet | US Gold | Disk | 1 | 6128 | Yes | N/A | | |
-| Gauntlet (CP/M version) | US Gold | Disk | 1 | ANY | Starts | N/A | | |
+| Gauntlet (CP/M version) | US Gold | Disk | 1 | ANY | Yes | N/A | | |
 | Gauntlet | US Gold | Tape | 2 | ANY | Yes | N/A | | |
 | Ghostbusters | Activision | Disk | 1 | ANY | Yes | N/A | | |
 | Head Over Heels | Ocean | Tape | 1 | ANY | Starts | N/A | | |
-| The Hitchhiker's Guide to the Galaxy (CP/M version) | Infocom | Disk | 1 | ANY | Starts | Y | | |
+| The Hitchhiker's Guide to the Galaxy | Infocom | Disk | 1 | ANY | Yes | Y | | |
 | Karnov | Electric Dreams | Tape | 2 | ANY | Yes | N/A | | |
 | Killed Until Dead | US Gold | Disk | 2 | ANY | Yes | ? | | |
 | Laser Squad | Blade Software | Disk | 1 | ANY | Yes | Y | | |
@@ -41,6 +41,7 @@ This is a list of all of the games tested so far with CPCRaku, as of
 | Summer Games | US Gold | Disk | 2 | ANY | Partly | N/A | | Doesn't yet change to disk 2 by itself (v0.6). |
 | Super Cauldron | Titus | Disk | 1 | 6128? | Starts | N/A | | |
 | Switchblade | Gremlin Graphics | Disk | 1 | 6128? | Starts | N/A | | |
+| Yes, Prime Minister | Mosaic Publishing | Disk | 2 | ANY | Starts | N/A | | |
 
 ¹ The number of disk or tape sides the game comes on.
 
