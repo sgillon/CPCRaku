@@ -492,6 +492,14 @@ saving to tape.
   and perhaps its look, so the family matches. The design is the user's to
   choose. It must be original: Amstrad's logo and name are trademarks, so
   neither can be used.
+- **Scanlines** (brought forward from v1.0.0, 2026-12-04): optional
+  darker lines between the CPC's lines, to break up the picture in full
+  screen as a monitor would. The picture already doubles each line, so
+  every second row is darkened rather than black, keeping the picture
+  bright. Off by default; `--scanlines` turns them on, and a playlist can
+  set them with `#CPCRAKU:scanlines`. They join the window size in
+  `settings.ini` in v1.0.0. Screenshots stay without them, as the CPC
+  made the picture.
 
 **Done when** the two CP/M titles, Robocop, Rolling Thunder, Super Cauldron
 and Prehistorik 2 boot, Summer Games changes disks by itself, and a file
@@ -518,8 +526,8 @@ change, and tape saving.
   - A choice of window size, 1x, 2x or 3x, easier to find than today's
     `--display=N` (in `settings.ini`, and documented). Full screen keeps
     filling the screen, as now (decided 2026-12-03).
-  - Scanlines, to break up the picture in full screen: a darker line
-    between the CPC's lines, which the picture already doubles. Optional.
+  - Scanlines came forward to v0.6 (2026-12-04). They move into
+    `settings.ini` here, with the window size.
 
 ## Later
 
