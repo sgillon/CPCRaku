@@ -481,6 +481,17 @@ saving to tape.
     have IDs &C1 to &C9, and tracks 2 to 39 have 10 sectors (IDs 1 to 10,
     staggered). So swapping by sector ID can't tell them apart. Next: trace
     which sectors it reads after asking for disk 2, to find its disk check.
+  - Reported as [issue #1](https://github.com/sgillon/CPCRaku/issues/1),
+    the first through the bug-report form.
+- **An icon** (the user's idea, 2026-12-04): unimportant, but it makes
+  CPCRaku feel more real. It goes on the Windows program
+  (`<ApplicationIcon>`, for Explorer, the taskbar and LaunchBox) and on the
+  window, through `SDL_SetWindowIcon`, which covers Linux too. MZRaku
+  already has one (`MZRaku.ico`: 16, 32, 48 and 256 pixels, made from a PNG
+  by `assets/build-icon.ps1`), so CPCRaku's could follow the same pattern,
+  and perhaps its look, so the family matches. The design is the user's to
+  choose. It must be original: Amstrad's logo and name are trademarks, so
+  neither can be used.
 
 **Done when** the two CP/M titles, Robocop, Rolling Thunder, Super Cauldron
 and Prehistorik 2 boot, Summer Games changes disks by itself, and a file
