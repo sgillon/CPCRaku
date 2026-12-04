@@ -411,6 +411,22 @@ and per-game key and gamepad mapping) wait: the defaults work well.
   both archives.
 - Tests: 352.
 
+## v0.5.2: the second test release
+
+What testing 0.5.1 brought, and what going public needs (2026-12-04):
+
+- Page Down and Page Up change disks and tape sides by hand, for the
+  changes CPCRaku doesn't see (see v0.6).
+- Plain joysticks are CPC joysticks, such as a USB Competition Pro in its
+  PC mode. Each controller is logged as it connects.
+- Autostart runs a hidden `DISC` or `DISK` (The Shadows of Sergoth), and
+  Sergoth's profile ships.
+- A bug-report form on GitHub, which the testing guide points to. The list
+  of games tested ships as `GAMES.md`.
+- The log leaves the user's name out of its paths, and a build with
+  changes not yet committed says so in its version.
+- Tests: 361.
+
 ## v0.6: protection and swapping
 
 The sector-ID swap rule, `|CPM` boot, the protected-disk edge cases, and
