@@ -449,9 +449,11 @@ order, or follows an `.m3u` inside the zip if there is one.
   cursor keys are the same either way, so most game controls work as
   expected. Games that use symbol keys as controls may need a per-game
   key profile later.
-- **Controllers.** The first gamepad is CPC joystick 0 and the second is
-  joystick 1. The stick or d-pad gives the directions, A is fire 1 and
-  B is fire 2. Holding Back + Start quits, as in APVSRaku.
+- **Controllers.** The first gamepad or joystick is CPC joystick 0 and the
+  second is joystick 1. The stick or d-pad gives the directions, A is
+  fire 2 (the one most games read) and B is fire 1. A plain joystick SDL
+  has no mapping for uses its first two buttons the same way. Holding
+  Back + Start on a gamepad quits, as in APVSRaku.
 
 ## Architecture
 

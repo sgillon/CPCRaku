@@ -63,7 +63,7 @@ internal static unsafe class WindowMode
             SDL_Event e;
             while (SDL_PollEvent(&e))
             {
-                pads.Handle(e);
+                if (pads.Handle(e) is { } padMessage) Console.WriteLine($"[frame {machine.Frame}] {padMessage}");
                 switch (e.Type)
                 {
                     case SDL_EventType.SDL_EVENT_QUIT:

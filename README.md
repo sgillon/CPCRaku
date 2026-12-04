@@ -36,7 +36,7 @@ game as it starts. Tapes in the firmware's format load instantly. Tapes
 with their own loaders play at top speed, showing their loading screens,
 and the next side goes in by itself when one ends. Saved games go in `saves\` 
 next to CPCRaku, whether the game savesfiles, writes to the disk itself, or (with 
-a game profile) asks for a save disk of its own. Gamepads are the CPC's joysticks. 
+a game profile) asks for a save disk of its own. Gamepads and joysticks are the CPC's joysticks. 
 The plan is in [docs/roadmap.md](docs/roadmap.md), and thereasoning behind it in
 [docs/feasibility-and-architecture.md](docs/feasibility-and-architecture.md).
 
@@ -106,10 +106,13 @@ are kept), with the version, what CPCRaku chose to do and why, and any
 errors. Send the log with a bug report. Testers: see
 [docs/testing.md](docs/testing.md).
 
-The first two gamepads are CPC joysticks 0 and 1: the d-pad or left stick
+The first two gamepads or joysticks are CPC joysticks 0 and 1: the d-pad or left stick
 to move, A to fire, and B for the second fire button. (A is the CPC's
 "fire 2", where a one-button joystick's button is wired, so it's the one
-most games read.)
+most games read.) A joystick SDL doesn't know as a gamepad, such as a USB
+Competition Pro in its PC mode, works too: its stick moves, its first
+button fires, and its second is the second fire button. The log names each
+controller as it connects.
 
 ## Building
 

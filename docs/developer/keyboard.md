@@ -35,7 +35,21 @@ use joystick 1.
 
 ## Joysticks (SdlJoysticks)
 
-- The first gamepad is joystick 0, and the second is joystick 1.
+- The first controller connected is joystick 0, and the second is
+  joystick 1. `SdlGamepads` takes both kinds SDL offers:
+  - **Gamepads**, which SDL's controller database maps to a standard
+    layout.
+  - **Plain joysticks**, which SDL has no mapping for. Axes 0 and 1 are the
+    left stick, hat 0 the d-pad, and buttons 0 to 3 the south, east, west
+    and north buttons, so the rest of the code sees a gamepad. One that
+    can't steer and fire (under two axes and no hat, or no buttons) is
+    ignored. The USB Competition Pro replica is one of these in its PC mode
+    (`0738:2217`, "SPEEDLINK COMPETITION PRO"). In its Android mode
+    (`0079:181C`) SDL knows it as the gamepad "STK-7024X". The stick
+    chooses its mode when it's plugged in, so the same stick can arrive
+    either way.
+  - Each controller is logged as it connects, by name, with its USB IDs and
+    layout for a plain joystick.
 - Directions come from the d-pad or the left stick (pushed past halfway).
   A or X is fire 2, and B or Y is fire 1. A one-button joystick's button is
   wired to fire 2 (pin 6, row 9 bit 4), so that's the fire most games read,

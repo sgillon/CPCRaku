@@ -440,6 +440,12 @@ saving to tape.
   hotkeys because they work the emulated machine, not the host. Ctrl and
   the cursor keys were considered, but both are CPC keys that games use.
   A gamepad button combination for this comes with the controls work.
+- Done: **plain joysticks** (2026-12-04). The user's USB Competition Pro
+  stopped working: it picks a mode when plugged in, and only its Android
+  mode is a gamepad SDL knows ("STK-7024X"). In its PC mode it's a
+  joystick SDL has no mapping for, which CPCRaku ignored. Now any joystick
+  that can steer and fire is a CPC joystick, and the log names each
+  controller as it connects.
 - **Pinball Dreams (2019, BG Games): doesn't work yet; to investigate**
   (the user's testing, 2026-12-03).
   - **The picture rolls once a table has loaded,** so the game can't be

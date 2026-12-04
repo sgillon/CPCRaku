@@ -42,9 +42,10 @@ Run `CPCRaku --help` to see all the options.
 | The keypad | The CPC's f0 to f9 keys. |
 | Alt or End | COPY. |
 | Delete | CLR. |
-| Gamepad d-pad or left stick | Joystick directions. The first two pads are joysticks 0 and 1. |
+| Gamepad d-pad or left stick | Joystick directions. The first two pads or joysticks connected are joysticks 0 and 1. |
 | Gamepad A (or X) | Fire: the button most games read. |
 | Gamepad B (or Y) | The second fire button. |
+| A joystick (not a gamepad) | The stick moves, the first button fires, and the second is the second fire button. |
 | F11 or Alt+Enter | Full screen. |
 | F9 | Pause, and carry on. |
 | F10 | Start the game again from the beginning (a reset). |

@@ -67,6 +67,8 @@ internal static unsafe class SdlTestMode
                         break;
                     case SDL_EventType.SDL_EVENT_GAMEPAD_BUTTON_DOWN
                         when (SDL_GamepadButton)e.gbutton.button == SDL_GamepadButton.SDL_GAMEPAD_BUTTON_SOUTH:
+                    case SDL_EventType.SDL_EVENT_JOYSTICK_BUTTON_DOWN
+                        when e.jbutton.button == 0 && !SDL_IsGamepad(e.jbutton.which):
                         toneOn = !toneOn;
                         break;
                 }
@@ -114,7 +116,7 @@ internal static unsafe class SdlTestMode
     {
         string tone = toneOn ? "tone ON" : "tone off";
         string keys = typed.Length > 0 ? $" | typed: {typed}" : "";
-        if (pads.Count == 0) return $"CPCRaku SDL test | {tone} | no gamepad{keys}";
+        if (pads.Count == 0) return $"CPCRaku SDL test | {tone} | no gamepad or joystick{keys}";
 
         var held = new List<string>();
         foreach (var button in Enum.GetValues<SDL_GamepadButton>())

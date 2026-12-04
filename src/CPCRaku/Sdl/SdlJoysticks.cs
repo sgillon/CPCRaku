@@ -4,8 +4,10 @@ using SDL;
 namespace CPCRaku.Sdl;
 
 /// <summary>
-/// The first two gamepads as CPC joysticks 0 and 1: the d-pad or left stick
-/// for directions, A (or X) for fire 2, B (or Y) for fire 1.
+/// The first two controllers as CPC joysticks 0 and 1: the d-pad or left stick
+/// for directions, A (or X) for fire 2, B (or Y) for fire 1. On a plain
+/// joystick (one SDL has no gamepad mapping for), its stick or hat moves, its
+/// first button (or third) is fire 2 and its second (or fourth) fire 1.
 /// </summary>
 /// <remarks>
 /// A is fire 2 because that's where a one-button joystick's button is wired
