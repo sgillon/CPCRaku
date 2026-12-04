@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
+using CPCRaku.Core;
 
 namespace CPCRaku;
 
@@ -13,7 +14,10 @@ namespace CPCRaku;
 /// </summary>
 /// <remarks>
 /// Each line in the file starts with the seconds since CPCRaku started, so a
-/// report ("it hung about a minute in") can be matched to the log. If the
+/// report ("it hung about a minute in") can be matched to the log. Paths in
+/// it are shortened (<see cref="LogPaths"/>), as the log goes with public
+/// bug reports: CPCRaku's own folder is left out, and the user's home folder
+/// is <c>~</c>. The console keeps them in full. If the
 /// folder can't be written to, the log goes in the user's local application
 /// data folder instead, and if that fails too, the run carries on without one.
 /// </remarks>
@@ -33,9 +37,15 @@ internal static class RunLog
     /// <summary>The version alone, as the window title shows it.</summary>
     public static string Version => Informational.Split('+')[0];
 
-    /// <summary>The version, with the commit it was built from when the build knows it.</summary>
+    /// <summary>
+    /// The version, with the commit it was built from when the build knows it,
+    /// and whether the build had changes not yet committed (see Directory.Build.props).
+    /// </summary>
     public static string FullVersion =>
-        Informational.Split('+') is [var version, var commit, ..] ? $"{version} (commit {commit[..Math.Min(7, commit.Length)]})" : Informational;
+        Informational.Split('+') is [var version, var build, ..]
+            ? $"{version} (commit {build[..Math.Min(7, build.Length)]}" +
+              $"{(build.EndsWith(".changes", StringComparison.Ordinal) ? ", with changes not yet committed" : "")})"
+            : Informational;
 
     /// <summary>
     /// Starts the log. Call after <see cref="WindowsConsole.Attach"/>, which
@@ -63,7 +73,10 @@ internal static class RunLog
         }
         if (file is null) return;
 
-        var log = TextWriter.Synchronized(new TimedWriter(file));
+        var paths = new LogPaths(AppContext.BaseDirectory,
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+        var log = TextWriter.Synchronized(new TimedWriter(file, paths));
         log.WriteLine($"CPCRaku {FullVersion}");
         log.WriteLine($"Started {started:yyyy-MM-dd HH:mm:ss} on {RuntimeInformation.OSDescription} " +
                       $"({RuntimeInformation.OSArchitecture}), {RuntimeInformation.FrameworkDescription}.");
@@ -87,8 +100,8 @@ internal static class RunLog
 
     private static string Quoted(string arg) => arg.Contains(' ') ? $"\"{arg}\"" : arg;
 
-    /// <summary>Starts each line with the seconds since the run started.</summary>
-    private sealed class TimedWriter(TextWriter inner) : TextWriter
+    /// <summary>Starts each line with the seconds since the run started, and shortens its paths.</summary>
+    private sealed class TimedWriter(TextWriter inner, LogPaths paths) : TextWriter
     {
         private readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
         private bool _lineStart = true;
@@ -102,7 +115,7 @@ internal static class RunLog
         {
             if (string.IsNullOrEmpty(value)) return;
             var text = new StringBuilder();
-            foreach (char c in value)
+            foreach (char c in paths.Shorten(value))
             {
                 if (c == '\r') continue;
                 if (_lineStart)

@@ -1,6 +1,5 @@
 name: Bug report
 description: A game that doesn't work, or anything else CPCRaku gets wrong.
-title: "[Game or problem]: "
 labels: ["bug"]
 body:
   - type: markdown
@@ -104,9 +103,9 @@ body:
   - type: textarea
     id: dump
     attributes:
-      label: State dump and screenshot
+      label: State dump, screenshot or video
       description: |
-        If you can, press F8 at the moment things go wrong. A folder appears in `dumps` beside CPCRaku: zip it and drag the zip here. A screenshot (F12, in `screenshots`) helps when something looks wrong.
+        If you can, press F8 at the moment things go wrong. A folder appears in `dumps` beside CPCRaku: zip it and drag the zip here. A screenshot (F12, in `screenshots`) helps when something looks wrong. For something that moves, such as a picture that rolls or flickers, a short video shows it best: drag in an .mp4 (on Windows, Win+Alt+R starts and stops recording).
     validations:
       required: false
 

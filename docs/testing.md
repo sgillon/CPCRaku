@@ -104,11 +104,15 @@ The most useful report says:
 3. **The log.** Every run writes one in the `logs` folder beside
    CPCRaku. The newest is the one with the latest date and time in its
    name. It holds the version, what CPCRaku chose to do and why, and any
-   errors.
+   errors. Reports on GitHub are public, so the log leaves your user
+   name out of the paths in it: CPCRaku's own folder isn't shown, and
+   your home folder is shown as `~`.
 4. **A state dump**, if you can. Press **F8** at the moment things go
    wrong. A folder appears in `dumps` holding the machine's state, its
    memory, the picture and the log so far. Zip the folder and send it.
-5. **A screenshot** (F12) if something looks wrong.
+5. **A screenshot** (F12) if something looks wrong, or a short video if
+   it moves (a picture that rolls or flickers). On Windows, Win+Alt+R
+   starts and stops recording one.
 
 CPCRaku writes only to folders beside itself: `logs`, `saves` (the
 games' saves), `screenshots` and `dumps`. If it can't write there, it uses

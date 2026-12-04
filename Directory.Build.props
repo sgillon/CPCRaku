@@ -12,4 +12,18 @@
     <Product>CPCRaku</Product>
     <Copyright>Copyright (c) 2026 Steve Gillon</Copyright>
   </PropertyGroup>
+
+  <!-- The SDK puts the commit in the informational version (0.5.2+abc1234...).
+       A build with changes not yet committed adds ".changes", so a log from
+       it doesn't claim to be the commit alone. Untracked files don't count. -->
+  <Target Name="MarkUncommittedChanges" AfterTargets="InitializeSourceControlInformation"
+          Condition="'$(SourceRevisionId)' != ''">
+    <Exec Command="git status --porcelain --untracked-files=no" WorkingDirectory="$(MSBuildThisFileDirectory)"
+          ConsoleToMSBuild="true" StandardOutputImportance="low" IgnoreExitCode="true" EchoOff="true">
+      <Output TaskParameter="ConsoleOutput" PropertyName="_UncommittedChanges" />
+    </Exec>
+    <PropertyGroup Condition="'$(_UncommittedChanges)' != ''">
+      <SourceRevisionId>$(SourceRevisionId).changes</SourceRevisionId>
+    </PropertyGroup>
+  </Target>
 </Project>
