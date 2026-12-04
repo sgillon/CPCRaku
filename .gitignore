@@ -24,3 +24,7 @@ Thumbs.db
 # Local Claude Code settings
 .claude/settings.local.json
 *.received.png
+
+# The project brief, kept local: it names local paths.
+claude.md
+CLAUDE.md

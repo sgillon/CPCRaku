@@ -1,6 +1,6 @@
 # CPCRaku: feasibility and initial architecture
 
-Drafted 2026-11-22, from the project brief in `claude.md` and the answers
+Drafted 2026-11-22, from the original project brief and the answers
 to the first round of questions. Revised the same day with the answers to
 the document's open questions and an analysis of 28 sample disk and tape
 images. This document covers whether the project

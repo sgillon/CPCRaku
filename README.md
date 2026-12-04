@@ -103,8 +103,11 @@ show each disk or tape going in, and each file loading and saving.
 
 Every run in a window is logged in `logs\` next to CPCRaku (the newest 10
 are kept), with the version, what CPCRaku chose to do and why, and any
-errors. Send the log with a bug report. Testers: see
-[docs/testing.md](docs/testing.md).
+errors. Report problems with the
+[bug-report form](https://github.com/sgillon/CPCRaku/issues/new/choose),
+which asks for the log. Testers: see [docs/testing.md](docs/testing.md).
+The games tried so far, and what works in each, are in
+[docs/games-tested.md](docs/games-tested.md).
 
 The first two gamepads or joysticks are CPC joysticks 0 and 1: the d-pad or left stick
 to move, A to fire, and B for the second fire button. (A is the CPC's

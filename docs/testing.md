@@ -88,8 +88,14 @@ ship with CPCRaku for everyone.
 
 ## Reporting a problem
 
-Please send reports to whoever gave you this build. The most useful
-report says:
+Please report problems on GitHub, with the bug-report form:
+<https://github.com/sgillon/CPCRaku/issues/new/choose>. It asks for
+everything below. Check the open issues first, in case the problem is
+already known. The games tried so far, and what works in each, are in
+GAMES.md beside CPCRaku (or
+[on GitHub](https://github.com/sgillon/CPCRaku/blob/main/docs/games-tested.md)).
+
+The most useful report says:
 
 1. **The game**: the file name of the image, exactly, and where it came
    from if you know.

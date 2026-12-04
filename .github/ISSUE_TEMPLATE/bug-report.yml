@@ -1,0 +1,119 @@
+name: Bug report
+description: A game that doesn't work, or anything else CPCRaku gets wrong.
+title: "[Game or problem]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for taking the time to report a problem. Every game that fails is worth hearing about.
+
+        Before you start, it's worth checking [the games tested so far](https://github.com/sgillon/CPCRaku/blob/main/docs/games-tested.md) and [the open issues](https://github.com/sgillon/CPCRaku/issues), in case the problem is already known. Please make one report per game or problem.
+
+        The [testing guide](https://github.com/sgillon/CPCRaku/blob/main/docs/testing.md) says where to find the log, and how to save a state dump (F8) and a screenshot (F12).
+
+  - type: input
+    id: game
+    attributes:
+      label: The game
+      description: The file name of the disk, tape, zip or playlist, exactly as it is. Say where it came from if you know.
+      placeholder: "Pirates! (1987)(Microprose Software)(Disk 1 of 2).dsk"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What kind of problem is it?
+      options:
+        - The game doesn't start, or the wrong thing starts
+        - It asks for another disk or tape side, and it doesn't go in
+        - Saving, or loading a save
+        - The picture or sound is wrong
+        - The joystick, gamepad or keys
+        - It crashes, freezes or hangs
+        - Something else
+    validations:
+      required: true
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you saw, and roughly when ("on the title screen", "about a minute in", "after choosing level 2"). Include any notice CPCRaku showed along the bottom of the screen.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      description: What should have happened instead. If the game works in another emulator, which one?
+    validations:
+      required: false
+
+  - type: dropdown
+    id: model
+    attributes:
+      label: Model
+      description: CPCRaku is a 6128 unless told otherwise. If a game restarted on a 6128 by itself, say so above.
+      options:
+        - CPC 6128 (the default)
+        - CPC 464 (--model=464)
+        - CPC 464 with the DDI-1 (--model=464ddi1)
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: CPCRaku version
+      description: In the window's title bar, at the top of the log, or from `CPCRaku --version`.
+      placeholder: "0.5.2-experimental"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows
+        - Linux
+    validations:
+      required: true
+
+  - type: input
+    id: how-run
+    attributes:
+      label: How you ran it
+      description: From LaunchBox or another front end, by dragging onto CPCRaku, or from the command line. Give any options you used, such as --model=464 or --run=.
+      placeholder: "LaunchBox, no options"
+    validations:
+      required: false
+
+  - type: textarea
+    id: log
+    attributes:
+      label: The log
+      description: |
+        Every run writes one in the `logs` folder beside CPCRaku. The newest has the latest date and time in its name. Drag the file into this box to attach it, or paste its text.
+    validations:
+      required: true
+
+  - type: textarea
+    id: dump
+    attributes:
+      label: State dump and screenshot
+      description: |
+        If you can, press F8 at the moment things go wrong. A folder appears in `dumps` beside CPCRaku: zip it and drag the zip here. A screenshot (F12, in `screenshots`) helps when something looks wrong.
+    validations:
+      required: false
+
+  - type: textarea
+    id: anything-else
+    attributes:
+      label: Anything else
+      description: For example, whether it happens every time, or whether a game profile is involved.
+    validations:
+      required: false
