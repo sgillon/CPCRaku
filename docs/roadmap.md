@@ -498,6 +498,16 @@ and Prehistorik 2 boot, Summer Games changes disks by itself, and a file
 saved to tape (from BASIC, and from a game that saves through the
 firmware) is there to load at the next start.
 
+**Progress (2026-12-04, the user's testing):** some of this already works.
+Robocop and Rolling Thunder, both protected, play through the emulated
+disk controller, as do Super Cauldron and both CP/M titles: Gauntlet's
+CP/M version and The Hitchhiker's Guide to the Galaxy (Infocom released
+their games on the CPC only for CP/M, which made them run on the PCW
+too). So does Prehistorik 2. On a 6128 it offers enhanced 6128 and 6128+
+versions; the 6128+ one crashes, as expected without the Plus range (see
+Later). Every game named above now boots. Still to go: Summer Games' disk
+change, and tape saving.
+
 ## v1.0.0: first public release
 
 - The whole sample library passes.

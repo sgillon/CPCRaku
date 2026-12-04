@@ -11,18 +11,18 @@ This is a list of all of the games tested so far with CPCRaku, as of
 | Booty | Firebird | Tape | 1 | ANY | Yes | N/A | | |
 | Bruce Lee | US Gold | Disk | 1 | ANY | Yes | N/A | | |
 | Cobra | Ocean | Tape | 1 | ANY | Yes | N/A | | |
-| Deflektor | Gremlin Graphics | Tape | 1 | ANY | Starts | N/A | | |
+| Deflektor | Gremlin Graphics | Tape | 1 | ANY | Yes | N/A | | |
 | Elite | Firebird | Disk | 1 | ANY | Yes | Y | | |
 | Elite | Firebird | Tape | 1 | ANY | Yes | N | | Saving to tape comes in v0.6. |
 | Firelord | Hewson Consultants | Disk | 1 | ANY | Yes* | N/A | | *The [cr Mickey] version goes to a blank screen after loading: its loader has a timing race that instant loading loses (the menu is drawn in black). Use the original. |
 | Football Manager | Addictive Games | Tape | 1 | ANY | Yes | N | | Saving to tape comes in v0.6. |
 | Footballer of the Year | Gremlin Graphics | Disk | 1 | ANY | Yes | N* | | *Tested disk version wants to save to tape (coming in v0.6) |
-| Formula One | CRL | Disk | 1 | ANY | Starts | ? | | |
+| Formula One | CRL | Disk | 1 | ANY | Yes | ? | | |
 | Gauntlet | US Gold | Disk | 1 | 6128 | Yes | N/A | | |
 | Gauntlet (CP/M version) | US Gold | Disk | 1 | ANY | Yes | N/A | | |
 | Gauntlet | US Gold | Tape | 2 | ANY | Yes | N/A | | |
 | Ghostbusters | Activision | Disk | 1 | ANY | Yes | N/A | | |
-| Head Over Heels | Ocean | Tape | 1 | ANY | Starts | N/A | | |
+| Head Over Heels | Ocean | Tape | 1 | ANY | Yes | N/A | | |
 | The Hitchhiker's Guide to the Galaxy | Infocom | Disk | 1 | ANY | Yes | Y | | |
 | Karnov | Electric Dreams | Tape | 2 | ANY | Yes | N/A | | |
 | Killed Until Dead | US Gold | Disk | 2 | ANY | Yes | ? | | |
@@ -34,12 +34,12 @@ This is a list of all of the games tested so far with CPCRaku, as of
 | The Pawn | Rainbird | Disk | 2 | ANY | Yes | Y | Pawn, The.ini | |
 | Pinball Dreams | BG Games | Disk | 2 | 6128 | No | N/A | | The intro works, but the picture rolls once a table has loaded (to investigate in v0.6). Use Page Down when it asks for disk 2. |
 | Pirates! | Microprose | Disk | 2 | 6128 | Yes | Y | Pirates.ini | |
-| Platoon | Ocean | Disk | 1 | ANY | Starts | N/A | | |
-| Prehistorik 2 | Titus | Disk | 1 | 6128? | Starts | N/A | | |
+| Platoon | Ocean | Disk | 1 | 6128 | Yes | N/A | | |
+| Prehistorik 2 | Titus | Disk | 1 | ANY | Yes | N/A | | On a 6128 it offers enhanced 6128 and 6128+ versions. Choose the 6128 one: the 6128+ version crashes, as CPCRaku doesn't emulate the Plus range. |
 | Road Runner | US Gold | Disk | 1 | ANY | Starts | N/A | | |
-| Robocop | Ocean | Disk | 1 | ANY | Starts | N/A | | |
-| Rolling Thunder | US Gold | Disk | 1 | ANY | Starts | N/A | | |
-| Shadow Dancer | US Gold | Disk | 1 | ANY | Starts | N/A | | |
+| Robocop | Ocean | Disk | 1 | ANY | Yes | N/A | | |
+| Rolling Thunder | US Gold | Disk | 1 | ANY | Yes | N/A | | |
+| Shadow Dancer | US Gold | Disk | 1 | ANY | Yes | N/A | | |
 | The Shadows of Sergoth | Christophe Petit/Kukulcan | Disk | 2 | 6128 | Yes | Y | Shadows of Sergoth, The.ini | |
 | Summer Games | US Gold | Disk | 2 | ANY | Yes | N/A | | Use Page Down when it asks for disk 2. It doesn't change by itself yet (v0.6). |
 | Super Cauldron | Titus | Disk | 1 | ANY | Yes | N/A | | Runs on CPC464, but can use the extra memory on CPC6128 if present |
