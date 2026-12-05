@@ -259,6 +259,100 @@ public class FileStoreTests
         Assert.Equal(0, store.CurrentDisk);
     }
 
+    /// <summary>
+    /// A disk whose tracks all have sectors &amp;B1 to &amp;B8, track 31's first
+    /// sector starting with a block header naming <paramref name="block"/>, as
+    /// on the disks of Epyx's games coded by Choice (Summer Games, World Games,
+    /// California Games).
+    /// </summary>
+    private static DskImage ChoiceDisk(char block) =>
+        DskImage.Parse(DiskBuilder.Standard(40, c => Enumerable.Range(0, 8).Select(i =>
+        {
+            var data = new byte[512];
+            if (c == 31 && i == 0) "\xAAEV"u8.ToArray().Append((byte)block).ToArray().CopyTo(data, 0);
+            return new TestSector((byte)c, 0, (byte)(0xB1 + i), 2, data);
+        }).ToList()), $"EV{block}.dsk");
+
+    /// <summary>
+    /// The read-again rule: a game checks which disk is in by reading a sector,
+    /// asks for another disk, waits for a press, and checks again.
+    /// </summary>
+    [Fact]
+    public void A_sector_read_again_after_a_press_puts_in_the_next_disk_that_differs_there()
+    {
+        var store = new FileStore([ChoiceDisk('1'), ChoiceDisk('1'), ChoiceDisk('6'), ChoiceDisk('7')]);
+        var pressed = new OpenContext(true, "");
+        var log = new List<string>();
+        store.Log = log.Add;
+
+        // The check, then again after a press. Disk 2's track 31 is the same as
+        // disk 1's, so it would fail the same way: disk 3 goes in.
+        store.ChooseForSector(31, 0, 0x01, false, default);
+        store.ChooseForSector(31, 0, 0x01, false, pressed);
+        Assert.Equal(2, store.CurrentDisk);
+        Assert.Contains("read track 31's sector &01 again after a press", log[^1]);
+
+        // And on round: disk 4, then disk 1 again.
+        store.ChooseForSector(31, 0, 0x01, false, pressed);
+        Assert.Equal(3, store.CurrentDisk);
+        store.ChooseForSector(31, 0, 0x01, false, pressed);
+        Assert.Equal(0, store.CurrentDisk);
+    }
+
+    [Fact]
+    public void A_sector_read_again_changes_nothing_without_a_press_or_a_difference_or_after_other_reads()
+    {
+        var store = new FileStore([ChoiceDisk('1'), ChoiceDisk('6')]);
+        var pressed = new OpenContext(true, "");
+
+        // No press: a game reading the same sector twice.
+        store.ChooseForSector(31, 0, 0x01, false, default);
+        store.ChooseForSector(31, 0, 0x01, false, default);
+        Assert.Equal(0, store.CurrentDisk);
+
+        // Another sector read in between.
+        store.ChooseForSector(30, 0, 0xB1, false, default);
+        store.ChooseForSector(31, 0, 0x01, false, pressed);
+        Assert.Equal(0, store.CurrentDisk);
+
+        // A file opened in between.
+        store.Open(AmsdosName.Parse("X.BIN")!);
+        store.ChooseForSector(31, 0, 0x01, false, pressed);
+        Assert.Equal(0, store.CurrentDisk);
+
+        // A write in between.
+        store.ChooseForSector(31, 0, 0x01, true, default);
+        store.ChooseForSector(31, 0, 0x01, false, pressed);
+        Assert.Equal(0, store.CurrentDisk);
+
+        // The same track on both disks.
+        store.ChooseForSector(30, 0, 0xB1, false, default);
+        store.ChooseForSector(30, 0, 0xB1, false, pressed);
+        Assert.Equal(0, store.CurrentDisk);
+
+        // A disk put in by hand stays for the check made again.
+        store.ChooseForSector(31, 0, 0x01, false, default);
+        store.ChangeDiskByHand(1);
+        store.ChooseForSector(31, 0, 0x01, false, pressed);
+        Assert.Equal(1, store.CurrentDisk);
+    }
+
+    [Fact]
+    public void A_sector_read_again_never_puts_in_the_save_disk()
+    {
+        var store = new FileStore([ChoiceDisk('1'), DskImage.BlankData("Save disk.dsk")], saveDisk: 1);
+        var pressed = new OpenContext(true, "");
+        store.ChooseForSector(31, 0, 0x01, false, default);
+        store.ChooseForSector(31, 0, 0x01, false, pressed);
+        Assert.Equal(0, store.CurrentDisk);
+
+        // Nor moves on from it: a game checking the save disk is its profile's business.
+        store.CurrentDisk = 1;
+        store.ChooseForSector(0, 0, 0xC1, false, default);
+        store.ChooseForSector(0, 0, 0xC1, false, pressed);
+        Assert.Equal(1, store.CurrentDisk);
+    }
+
     private sealed class FixedChooser(DiskChoice choice) : IDiskChooser
     {
         public List<DiskRequest> Requests { get; } = [];

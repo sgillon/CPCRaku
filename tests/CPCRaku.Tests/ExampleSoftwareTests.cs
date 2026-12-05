@@ -42,6 +42,10 @@ public class ExampleSoftwareTests
     [InlineData("Rolling Thunder (1988)(US Gold).zip", "RUN\"DISK")]
     [InlineData("Shadow Dancer (1991)(US Gold).zip", "RUN\"DISC")]
     [InlineData("Summer Games (1988)(US Gold)(Disk 1 of 2).zip", "RUN\"DISK")]
+    [InlineData("Summer Games 2 (1989)(US Gold)(Disk 1 of 2).zip", "RUN\"SUMMER2.BIN")]
+    [InlineData("World Games (1987)(US Gold)(Disk 1 of 2).zip", "RUN\"WGAMES.BIN")]
+    [InlineData("California Games (1987)(US Gold)(Disk 1 of 2).zip", "RUN\"-CALIFOR.BIN")]
+    [InlineData("Winter Games (1986)(US Gold)(Disk 1 of 2).zip", "RUN\"DISK")]
     [InlineData("Super Cauldron (1992)(Titus).zip", "RUN\"DISC")]
     [InlineData("Switchblade (1991)(Gremlin Graphics Software).zip", "RUN\"SB.BAS")]
     public void Autostart_picks_the_right_program(string fileName, string expected)

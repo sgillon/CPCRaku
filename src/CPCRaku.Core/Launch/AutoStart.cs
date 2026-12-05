@@ -65,7 +65,7 @@ public static partial class AutoStart
         // 5. A file named like the image.
         string normalised = NormaliseImageName(imageName);
         var named = runnable
-            .Where(f => f.Name.Length >= 4 && normalised.StartsWith(f.Name, StringComparison.Ordinal))
+            .Where(f => NamedLike(f.Name, normalised))
             .OrderByDescending(f => f.Name.Length)
             .ThenBy(f => Array.IndexOf(["BAS", "BIN", ""], f.Extension))
             .FirstOrDefault();
@@ -116,6 +116,24 @@ public static partial class AutoStart
 
     /// <summary><c>RUN"NAME</c>: it runs BASIC and binary files alike.</summary>
     private static string RunCommand(string fileName) => $"RUN\"{fileName}\n";
+
+    /// <summary>
+    /// True if a file's name is the start of the image's name (BRUCELEE for
+    /// BRUCELEE), or its start and end with the middle left out (SUMMER2 for
+    /// SUMMERGAMES2, as sequels are often shortened). Either way, at least
+    /// four letters of the start.
+    /// </summary>
+    private static bool NamedLike(string fileName, string normalised)
+    {
+        if (fileName.Length < 4) return false;
+        if (normalised.StartsWith(fileName, StringComparison.Ordinal)) return true;
+        if (fileName.Length >= normalised.Length) return false;
+        for (int start = 4; start < fileName.Length; start++)
+            if (normalised.StartsWith(fileName[..start], StringComparison.Ordinal)
+                && normalised.EndsWith(fileName[start..], StringComparison.Ordinal))
+                return true;
+        return false;
+    }
 
     private static bool IsCheat(AmsdosFile file) =>
         CheatPrefixes.Any(p => file.Name.StartsWith(p, StringComparison.Ordinal)) || CheatExtensions.Contains(file.Extension);

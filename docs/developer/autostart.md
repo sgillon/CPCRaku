@@ -27,7 +27,9 @@ left out too: names starting `POKE`, `CHEAT`, `TRAIN` or `HACK`, and the
    starts the normalised image name. To normalise, remove the bracketed and
    parenthesised parts, then everything but letters and digits, then
    upper-case the rest, so "Bruce Lee (1984)(US Gold)[t SJG]" becomes
-   `BRUCELEE`. The longest match wins.
+   `BRUCELEE`. The longest match wins. A name can also leave out the middle:
+   at least 4 characters of the start, then the end. Sequels are often
+   shortened this way, so `SUMMER2` matches `SUMMERGAMES2` (Summer Games 2).
 6. **The only `.BIN` file.**
 7. **The only file with a blank extension.**
 8. **`CAT`**, to list the files for the player.

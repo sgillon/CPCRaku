@@ -473,9 +473,10 @@ saving to tape.
     (VSYNC length in R3, R4 and R7 changed mid-frame, R9 and R5), and how
     `Screen` decides a frame is complete. A trace of the CRTC writes in
     one frame, compared with WinAPE, is the place to start.
-  - **Its disk change:** done by hand with Page Down when it asks for
-    disk 2. It never changes by itself, even with `next disk on any press`,
-    so the user removed its profile. Only `DISC.BIN` loads through AMSDOS.
+  - Done: **its disk change** (2026-12-05): it now changes to disk 2 by
+    itself, with the read-again rule (the user's testing). Before, it was
+    done by hand with Page Down: it never changed by itself, even with
+    `next disk on any press`, so the user removed its profile. Only `DISC.BIN` loads through AMSDOS.
     Everything after that comes through the game's own disk code, and disk
     2 has no AMSDOS files. Both disks have the same layout: tracks 0 and 1
     have IDs &C1 to &C9, and tracks 2 to 39 have 10 sectors (IDs 1 to 10,
@@ -483,6 +484,16 @@ saving to tape.
     which sectors it reads after asking for disk 2, to find its disk check.
   - Reported as [issue #1](https://github.com/sgillon/CPCRaku/issues/1),
     the first through the bug-report form.
+- Done: **the read-again rule** (2026-12-05), for Summer Games, World
+  Games and California Games: see the progress note below and
+  [file-layer.md](developer/file-layer.md). Pinball Dreams now changes
+  disks by itself with it too.
+- **California Games: the event doesn't start after the disk change; to
+  investigate** (the user's testing, 2026-12-05). After the change it
+  loads tracks 23 down to 16 from disk 2, then the event never starts.
+  The next step is a trace of what it reads after track 16, and what its
+  protection checks, compared with the disk image, and a try in WinAPE
+  to rule out the image itself.
 - **An icon** (the user's idea, 2026-12-04): unimportant, but it makes
   CPCRaku feel more real. It goes on the Windows program
   (`<ApplicationIcon>`, for Explorer, the taskbar and LaunchBox) and on the
@@ -515,6 +526,21 @@ too). So does Prehistorik 2. On a 6128 it offers enhanced 6128 and 6128+
 versions; the 6128+ one crashes, as expected without the Plus range (see
 Later). Every game named above now boots. Still to go: Summer Games' disk
 change, and tape saving.
+
+**Progress (2026-12-05):** Summer Games changes disks by itself. The
+other Epyx sports games were added to see whether they're built the same
+way. Summer Games, World Games and California Games (all coded by Choice)
+check the disk by reading a block header whose name they compare with
+one in their code. The name they want can't be seen from outside, but a
+wrong disk brings a prompt, and the same check again after the player's
+press. A new standard rule, the read-again rule, puts in the other disk
+then (see [file-layer.md](developer/file-layer.md)). Summer Games checks
+again straight after the press. World Games and California Games go back
+to their menu, so the player picks the event again. California Games
+still doesn't start the event after the change: one to look at with
+Pinball Dreams. Winter Games already changed disks through its files,
+and Summer Games 2 now starts by itself (`SUMMER2.BIN` matches the
+image's name with the middle left out). Still to go: tape saving.
 
 ## v1.0.0: first public release
 

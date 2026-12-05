@@ -10,6 +10,7 @@ This is a list of all of the games tested so far with CPCRaku, as of
 | Blood Brothers | Gremlin Graphics | Tape | 1 | ANY | Yes | N/A | | |
 | Booty | Firebird | Tape | 1 | ANY | Yes | N/A | | |
 | Bruce Lee | US Gold | Disk | 1 | ANY | Yes | N/A | | |
+| California Games | US Gold | Disk | 2 | ? | Partly | ? | | Changes to disk 2 (press fire when it asks, then pick the event again), but the event doesn't start yet. |
 | Cobra | Ocean | Tape | 1 | ANY | Yes | N/A | | |
 | Deflektor | Gremlin Graphics | Tape | 1 | ANY | Yes | N/A | | |
 | Elite | Firebird | Disk | 1 | ANY | Yes | Y | | |
@@ -32,7 +33,7 @@ This is a list of all of the games tested so far with CPCRaku, as of
 | The Lords of Midnight | Beyond Software | Disk | 1 | ANY | Yes | Y | | Yes is G and no is J. Game numbers have two digits (00 to 19). |
 | Mission Genocide | Rotovision | Disk | 1 | ANY | Starts | N/A | | |
 | The Pawn | Rainbird | Disk | 2 | ANY | Yes | Y | Pawn, The.ini | |
-| Pinball Dreams | BG Games | Disk | 2 | 6128 | No | N/A | | The intro works, but the picture rolls once a table has loaded (to investigate in v0.6). Use Page Down when it asks for disk 2. |
+| Pinball Dreams | BG Games | Disk | 2 | 6128 | No | N/A | | The intro works, but the picture rolls once a table has loaded (to investigate in v0.6). It changes to disk 2 by itself. |
 | Pirates! | Microprose | Disk | 2 | 6128 | Yes | Y | Pirates.ini | |
 | Platoon | Ocean | Disk | 1 | 6128 | Yes | N/A | | |
 | Prehistorik 2 | Titus | Disk | 1 | ANY | Yes | N/A | | On a 6128 it offers enhanced 6128 and 6128+ versions. Choose the 6128 one: the 6128+ version crashes, as CPCRaku doesn't emulate the Plus range. |
@@ -41,9 +42,12 @@ This is a list of all of the games tested so far with CPCRaku, as of
 | Rolling Thunder | US Gold | Disk | 1 | ANY | Yes | N/A | | |
 | Shadow Dancer | US Gold | Disk | 1 | ANY | Yes | N/A | | |
 | The Shadows of Sergoth | Christophe Petit/Kukulcan | Disk | 2 | 6128 | Yes | Y | Shadows of Sergoth, The.ini | |
-| Summer Games | US Gold | Disk | 2 | ANY | Yes | N/A | | Use Page Down when it asks for disk 2. It doesn't change by itself yet (v0.6). |
+| Summer Games | US Gold | Disk | 2 | ANY | Yes | N/A | | When it asks for disk 2, press fire: CPCRaku changes the disk. |
+| Summer Games 2 | US Gold | Disk | 2 | ? | Yes | ? | | |
 | Super Cauldron | Titus | Disk | 1 | ANY | Yes | N/A | | Runs on CPC464, but can use the extra memory on CPC6128 if present |
 | Switchblade | Gremlin Graphics | Disk | 1 | ANY | Yes | N/A | | Runs without music on CPC464 |
+| Winter Games | US Gold | Disk | 2 | ? | Yes | ? | | |
+| World Games | US Gold | Disk | 2 | ? | Yes | ? | | When it asks for disk 2, press fire, then pick the event again: CPCRaku changes the disk then. |
 | Yes, Prime Minister | Mosaic Publishing | Disk | 2 | ANY | Yes | N/A | | |
 
 ¹ The number of disk or tape sides the game comes on.

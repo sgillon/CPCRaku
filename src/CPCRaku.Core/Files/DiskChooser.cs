@@ -37,6 +37,16 @@ public interface IDiskChooser
 /// <param name="GameDisks">How many of the game's own disks there are.</param>
 /// <param name="PlayerPressed">True if the player has pressed a key or fire since the last file opened or sector read.</param>
 /// <param name="Printed">What the game printed through the firmware since then.</param>
+/// <param name="ReadAgain">
+/// True if it reads the same sector (cylinder, head and ID) of the same disk
+/// as the last sector read, with no file opened in between: as games do when
+/// they check which disk is in, and check again after asking for another.
+/// </param>
+/// <param name="DiffersOn">
+/// For a read again, the other game disks (not the save disk) whose track
+/// there isn't the same as the current disk's, in disk order. Empty
+/// otherwise.
+/// </param>
 public sealed record SectorRequest(
     int Cylinder,
     int Head,
@@ -48,7 +58,9 @@ public sealed record SectorRequest(
     int? SaveDisk,
     int GameDisks,
     bool PlayerPressed,
-    string Printed);
+    string Printed,
+    bool ReadAgain,
+    IReadOnlyList<int> DiffersOn);
 
 /// <summary>A file the game is opening, and what's happened since it last opened one.</summary>
 /// <param name="Name">The name asked for. Without an extension, AMSDOS tries blank, BAS and BIN.</param>
@@ -120,13 +132,24 @@ public readonly record struct DiskChoice(DiskChoiceKind Kind, int Disk = -1, str
 /// rule).</item>
 /// <item>A file that isn't on the disk that's in puts in the first disk that
 /// has it.</item>
+/// <item>A sector read again straight after it was read, with a press in
+/// between, comes from the next game disk whose track there is different:
+/// the game checked which disk was in, didn't like it, asked for another,
+/// and checked again (the read-again rule).</item>
 /// </list>
-/// Files being written leave the disk where it is, and so does software
-/// reading or writing sectors itself.
+/// Files being written leave the disk where it is, and so do other sector
+/// reads and writes.
 /// </summary>
 public sealed class StandardDiskChooser : IDiskChooser
 {
-    public DiskChoice ChooseForSector(SectorRequest request) => DiskChoice.Keep;
+    public DiskChoice ChooseForSector(SectorRequest request)
+    {
+        if (!request.ReadAgain || !request.PlayerPressed || request.DiffersOn.Count == 0
+            || request.CurrentDisk >= request.GameDisks) return DiskChoice.Keep;
+        int next = request.DiffersOn.FirstOrDefault(d => d > request.CurrentDisk, request.DiffersOn[0]);
+        return DiskChoice.Insert(next,
+            $"the game read track {request.Cylinder}'s sector &{request.SectorId:X2} again after a press, and this disk's track {request.Cylinder} is different");
+    }
 
     public DiskChoice Choose(DiskRequest request)
     {

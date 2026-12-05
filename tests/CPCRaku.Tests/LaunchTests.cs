@@ -115,6 +115,16 @@ public class AutoStartTests
         Assert.Equal("RUN\"FIRELORD.BIN\n", Choose("Firelord (1986)(Hewson).dsk", "FIRELORD.BIN", "FIRELOR2.BIN", "FIRELOR3.BIN"));
     }
 
+    /// <summary>A sequel's file named with the middle of its name left out: SUMMER2 for Summer Games 2.</summary>
+    [Fact]
+    public void Name_match_allows_the_middle_left_out()
+    {
+        Assert.Equal("RUN\"SUMMER2.BIN\n", Choose("Summer Games 2 (1989)(US Gold)(Disk 1 of 2).dsk",
+            "B.BIN", "C.BIN", "D.BIN", "E.BIN", "SUMMER2.BI1", "SUMMER2.BI2", "SUMMER2.BI3", "SUMMER2.BIN"));
+        Assert.Equal("CAT\n", Choose("Summer Games (1988).dsk", "SUMM2.BIN", "SUMMER3.BIN"));   // the end must match too
+        Assert.Equal("CAT\n", Choose("Sum Games 2.dsk", "SUM2.BIN", "X.BIN"));                  // and four letters of the start
+    }
+
     [Fact]
     public void One_binary_file_then_one_blank_extension()
     {

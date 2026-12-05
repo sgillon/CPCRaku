@@ -226,6 +226,7 @@ public sealed class FileStore
 
     private void Choose(AmsdosName name, int user, bool forWriting, OpenContext context)
     {
+        _lastSectorRead = null;   // a file opened in between: not a sector read again
         var files = new List<DiskCopies>();
         foreach (string ext in name.Extensions)
         {
@@ -259,12 +260,20 @@ public sealed class FileStore
     /// <param name="sectorId">The sector ID asked for.</param>
     public void ChooseForSector(int cylinder, int head, byte sectorId, bool write, OpenContext context)
     {
-        if (_changedByHand)
-        {
-            _changedByHand = false;   // the disk the player put in stays (see ChangeDiskByHand)
-            return;
-        }
+        bool readAgain = !write && _lastSectorRead == (_currentDisk, cylinder, head, sectorId);
+        if (_changedByHand) _changedByHand = false;   // the disk the player put in stays (see ChangeDiskByHand)
+        else AskForSector(cylinder, head, sectorId, write, readAgain, context);
+        _lastSectorRead = write ? null : (_currentDisk, cylinder, head, sectorId);
+    }
 
+    /// <summary>
+    /// The last sector read, for the read-again rule: the disk it was read
+    /// from, and where. A write, or a file opened, clears it.
+    /// </summary>
+    private (int Disk, int Cylinder, int Head, byte SectorId)? _lastSectorRead;
+
+    private void AskForSector(int cylinder, int head, byte sectorId, bool write, bool readAgain, OpenContext context)
+    {
         var format = AmsdosDirectory.FormatOf(Disks[_currentDisk]);
         bool directory = !write && head == 0 && format switch
         {
@@ -273,7 +282,8 @@ public sealed class FileStore
             _ => false,
         };
         var request = new SectorRequest(cylinder, head, sectorId, write, directory, _currentDisk, Disks.Count, SaveDisk,
-            GameDisks, context.PlayerPressed, context.Printed);
+            GameDisks, context.PlayerPressed, context.Printed, readAgain,
+            readAgain ? GameDisksDifferingAt(cylinder, head) : []);
         foreach (var chooser in Choosers)
         {
             var choice = chooser.ChooseForSector(request);
@@ -282,6 +292,27 @@ public sealed class FileStore
             return;
         }
     }
+
+    /// <summary>The game disks, other than the current one, whose track at this cylinder and head differs from its.</summary>
+    private List<int> GameDisksDifferingAt(int cylinder, int head)
+    {
+        var here = TrackOf(Disks[_currentDisk], cylinder, head);
+        var differing = new List<int>();
+        for (int d = 0; d < GameDisks; d++)
+            if (d != _currentDisk && !SameTrack(here, TrackOf(Disks[d], cylinder, head))) differing.Add(d);
+        return differing;
+    }
+
+    /// <summary>The track a drive's head reads: a single-sided disk has only side 0, as in <see cref="Storage.Fdc765"/>.</summary>
+    private static DskTrack TrackOf(DskImage disk, int cylinder, int head) =>
+        disk.Track(cylinder, disk.Sides > 1 ? head : 0);
+
+    /// <summary>True if two tracks have the same sectors, in the same order, with the same data.</summary>
+    private static bool SameTrack(DskTrack a, DskTrack b) =>
+        a.Sectors.Count == b.Sectors.Count && a.Sectors.Zip(b.Sectors).All(pair =>
+            pair.First.C == pair.Second.C && pair.First.H == pair.Second.H && pair.First.R == pair.Second.R
+            && pair.First.N == pair.Second.N
+            && pair.First.Copies.FirstOrDefault().AsSpan().SequenceEqual(pair.Second.Copies.FirstOrDefault()));
 
     private StoredFile? Find(int user, AmsdosName name)
     {

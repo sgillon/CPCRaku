@@ -94,6 +94,8 @@ gets. They're chosen to be safe for any game:
    the wrong one, so the second try gets the other disk.
 3. A file that isn't on the disk that's in puts in the first disk that has
    it. Killed Until Dead changes disks this way.
+4. **The read-again rule**, for software reading sectors itself (see
+   below).
 
 Anything more particular to a game, such as reading its prompts or giving
 it a save disk, comes from its **profile**. A profile's chooser goes in
@@ -113,12 +115,37 @@ store (`FileStore.ChooseForSector`), which asks the choosers again with a
   2 for a system disk)
 - the disks, and the player's presses and printed text since the last file
   opened or sector read
+- whether it reads the same sector again: the same cylinder, head and
+  sector ID of the same disk as the last sector read, with no file opened
+  or sector written in between
+- for a read again, which other game disks have a different track there
 
-AMSDOS's own disk access (for calls left to it) goes the same way. The
-standard rules keep the disk for every sector request, so only a profile
-changes disk here. Once the choosers have answered, presses and printed
-text count afresh. Without that, one press would change disk again on the
-next read.
+AMSDOS's own disk access (for calls left to it) goes the same way. Once
+the choosers have answered, presses and printed text count afresh.
+Without that, one press would change disk again on the next read.
+
+The standard rules keep the disk for every sector request but one: **the
+read-again rule**. A sector read again, after the player pressed a key or
+fire, puts in the next game disk whose track there is different. Epyx's
+games coded by Choice (Summer Games, World Games, California Games) show
+why. Each event is a block of tracks starting with a header (`AA`, then a
+name such as `EV6`), and the game knows where its block starts. To check
+the disk, it reads that track's first sector with READ TRACK and compares
+the name with one built into its code. Both disks have the same sector
+IDs there, and the name it wants can't be seen from outside, so the first
+check can't be answered from the right disk. But a wrong disk brings a
+prompt, and after the player's press the same check comes again:
+
+- **Summer Games** checks again straight after the press, so the rule puts
+  disk 2 in and the game carries on.
+- **World Games** and **California Games** go back to their menu after the
+  press. The check comes again when the player picks the event again, and
+  the rule puts the disk in then.
+
+The track must differ, so a disk that would fail the check the same way
+is passed over, and the rule never puts in the save disk or moves on from
+it (that's a profile's business, as with Pirates). A game that reads the
+same sector twice without a press (polling, say) keeps its disk.
 
 ### Changing disks by hand
 
@@ -135,7 +162,10 @@ hand.
 ### Not yet done
 
 - Swapping by sector ID, for loaders that read sectors from the other
-  side without first reading its directory.
+  side without first reading its directory. The feasibility study
+  expected Summer Games to need it, but its disks share sector IDs where
+  it checks them: the read-again rule covers it instead. No game yet
+  needs this.
 
 ## The traps
 
