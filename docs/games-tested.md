@@ -33,7 +33,7 @@ This is a list of all of the games tested so far with CPCRaku, as of
 | The Lords of Midnight | Beyond Software | Disk | 1 | ANY | Yes | Y | | Yes is G and no is J. Game numbers have two digits (00 to 19). |
 | Mission Genocide | Rotovision | Disk | 1 | ANY | Starts | N/A | | |
 | The Pawn | Rainbird | Disk | 2 | ANY | Yes | Y | Pawn, The.ini | |
-| Pinball Dreams | BG Games | Disk | 2 | 6128 | No | N/A | | The intro works, but the picture rolls once a table has loaded (to investigate in v0.6). It changes to disk 2 by itself. |
+| Pinball Dreams | BG Games | Disk | 2 | 6128 | Yes | N/A | | Changes to disk 2 by itself. The tables' split screen needed exact CRTC timing (fixed after 0.5.2: [issue #1](https://github.com/sgillon/CPCRaku/issues/1)). |
 | Pirates! | Microprose | Disk | 2 | 6128 | Yes | Y | Pirates.ini | |
 | Platoon | Ocean | Disk | 1 | 6128 | Yes | N/A | | |
 | Prehistorik 2 | Titus | Disk | 1 | ANY | Yes | N/A | | On a 6128 it offers enhanced 6128 and 6128+ versions. Choose the 6128 one: the 6128+ version crashes, as CPCRaku doesn't emulate the Plus range. |

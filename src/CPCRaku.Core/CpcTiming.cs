@@ -29,6 +29,33 @@ public static class CpcTiming
         _ => Main(op, tStates),
     };
 
+    /// <summary>
+    /// The microseconds of an instruction that pass before its port access
+    /// takes effect: the devices see an OUT, and an IN reads them, after this
+    /// many of the instruction's microseconds. 0 for an instruction without one.
+    /// </summary>
+    /// <remarks>
+    /// The microsecond each access falls in, as measured on real CPCs with
+    /// the CRTC types that have a gate array (the Amstrad CPC CRTC
+    /// Compendium, 4.4.3): <c>OUT (C),r</c> in its 3rd, <c>OUT (n),A</c> and
+    /// <c>IN A,(n)</c> in their 3rd, <c>IN r,(C)</c> in its 4th, <c>INI</c>
+    /// and <c>IND</c> in their 4th, and <c>OUTI</c> and <c>OUTD</c> in their
+    /// 5th. Raster effects depend on it to the microsecond: Pinball Dreams'
+    /// split screen counts on the CRTC seeing an R0 write in the very
+    /// character its line ends on.
+    /// </remarks>
+    /// <param name="op">The first byte.</param>
+    /// <param name="op2">The second (after ED, the opcode).</param>
+    public static int IoMicroseconds(byte op, byte op2) => op switch
+    {
+        0xD3 or 0xDB => 3,                                      // OUT (n),A and IN A,(n)
+        0xED when op2 is >= 0x40 and < 0x80 && (op2 & 7) == 0 => 4,   // IN r,(C)
+        0xED when op2 is >= 0x40 and < 0x80 && (op2 & 7) == 1 => 3,   // OUT (C),r
+        0xED when op2 is 0xA2 or 0xAA or 0xB2 or 0xBA => 4,     // INI, IND and repeats
+        0xED when op2 is 0xA3 or 0xAB or 0xB3 or 0xBB => 5,     // OUTI, OUTD and repeats
+        _ => 0,
+    };
+
     private static int Rounded(int tStates) => (tStates + 3) >> 2;
 
     private static int Main(byte op, int tStates)

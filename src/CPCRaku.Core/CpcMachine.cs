@@ -306,16 +306,14 @@ public sealed class CpcMachine : IIoBus
             byte op = Memory.Read(pc);
             byte op2 = Memory.Read((ushort)(pc + 1)), op4 = Memory.Read((ushort)(pc + 3));
             _afterEi = !Cpu.Halted && op == EiOpcode;
+            _ioAt = CpcTiming.IoMicroseconds(op, op2);
             int cycles = Cpu.Step();
+            _ioAt = -1;
             microseconds = Cpu.Halted && cycles == 4 ? 1 : CpcTiming.Microseconds(op, op2, op4, cycles);
         }
 
-        for (int i = 0; i < microseconds; i++)
-        {
-            Screen.Tick();
-            Crtc.Tick();
-            Ay.Tick();
-        }
+        for (int i = _ticked; i < microseconds; i++) TickDevices();
+        _ticked = 0;
         Tape.MotorOn = Ppi.CassetteMotor;
         Tape.Advance(microseconds);
         Ppi.CassetteIn = Tape.Level;
@@ -339,11 +337,38 @@ public sealed class CpcMachine : IIoBus
         return (bank[at + 1] | bank[at + 2] << 8) & 0x3FFF;
     }
 
+    /// <summary>Moves the video and sound chips on one microsecond.</summary>
+    private void TickDevices()
+    {
+        Screen.Tick();
+        Crtc.Tick();
+        Ay.Tick();
+    }
+
+    /// <summary>
+    /// While an instruction runs: how many of its microseconds pass before its
+    /// port access (see <see cref="CpcTiming.IoMicroseconds"/>); -1 otherwise.
+    /// </summary>
+    private int _ioAt = -1;
+
+    /// <summary>The current instruction's microseconds the chips have already had.</summary>
+    private int _ticked;
+
+    /// <summary>
+    /// Brings the chips up to the moment of the port access, so they see a
+    /// write, and give a read, when the real machine's would.
+    /// </summary>
+    private void CatchUpForIo()
+    {
+        for (; _ticked < _ioAt; _ticked++) TickDevices();
+    }
+
     // I/O ports are decoded by single address lines (active low), so one
     // access can reach several devices. See docs/developer/system-overview.md.
 
     public byte In(ushort port)
     {
+        CatchUpForIo();
         if ((port & 0x0800) == 0)
         {
             int ppiPort = (port >> 8) & 3;
@@ -365,6 +390,7 @@ public sealed class CpcMachine : IIoBus
 
     public void Out(ushort port, byte value)
     {
+        CatchUpForIo();
         OutTrace?.Invoke(port, value);
         if ((port & 0xC000) == 0x4000) GateArray.Write(value);
         if ((port & 0x4000) == 0)

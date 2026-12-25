@@ -462,17 +462,26 @@ saving to tape.
   joystick SDL has no mapping for, which CPCRaku ignored. Now any joystick
   that can steer and fire is a CPC joystick, and the log names each
   controller as it connects.
-- **Pinball Dreams (2019, BG Games): doesn't work yet; to investigate**
-  (the user's testing, 2026-12-03).
-  - **The picture rolls once a table has loaded,** so the game can't be
-    played. In WinAPE it plays. The intro screens, with their CRTC tricks,
-    look the same as in WinAPE. Likely the game reprograms the CRTC each
-    frame (split screens, or moving the VSYNC) in a way our CRTC or
-    monitor sync doesn't follow, so the monitor loses its lock. To look
-    at: the CRTC type WinAPE emulates and the type-specific behaviour
-    (VSYNC length in R3, R4 and R7 changed mid-frame, R9 and R5), and how
-    `Screen` decides a frame is complete. A trace of the CRTC writes in
-    one frame, compared with WinAPE, is the place to start.
+- Done: **Pinball Dreams (2019, BG Games)** (the user's testing,
+  2026-12-03; works since 2026-12-25).
+  - Done: **the picture rolled once a table had loaded** (2026-12-25,
+    checked by the user). The table is a split screen of three CRTC
+    frames, rebuilt every frame from the interrupts. After each VSYNC the
+    game writes R4, R9, R5 and R7 at set moments, and uses R0 for a run of
+    4 µs lines. Restarted from the issue's state dump and traced, the
+    frames came out 7 lines too long. So the game's "after VSYNC" writes
+    landed before the frame ended. R7 moved away before VSYNC came, the
+    interrupts lost their anchor, and the picture rolled. Two things were
+    wrong, both now as the CRTC Compendium measured them:
+    - Port writes reached the chips at the start of the instruction. Now
+      `OUT (C),r` lands in its 3rd microsecond, and so on.
+    - The CRTC compared at the end of each line. On type 0, the frame's
+      last line is settled as the line starts, and a line's last character
+      as it starts. The vertical adjust and VSYNC follow the measured
+      rules too.
+
+    Headless, from the dump, VSYNC now comes every 19,968 µs (±2) and the
+    table is steady. See [crtc-6845.md](developer/crtc-6845.md).
   - Done: **its disk change** (2026-12-05): it now changes to disk 2 by
     itself, with the read-again rule (the user's testing). Before, it was
     done by hand with Page Down: it never changed by itself, even with

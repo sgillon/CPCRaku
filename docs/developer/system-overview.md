@@ -35,6 +35,16 @@ them starts (see [the roadmap](../roadmap.md)):
   ones that write). Tape loaders depend on these, because they time edges
   by counting round an `IN A,(C)` loop. **⚠ verify against the cpcwiki
   timing table.**
+- **When a port access happens.** The devices see a port access in a
+  particular microsecond of the instruction, not at its start. These were
+  measured on CPCs with a gate array (the CRTC Compendium, 4.4.3):
+  `OUT (C),r`, `OUT (n),A` and `IN A,(n)` in their 3rd microsecond,
+  `IN r,(C)`, `INI` and `IND` in their 4th, and `OUTI` and `OUTD` in
+  their 5th. `CpcMachine` runs the video and sound chips up to that
+  microsecond before the access (`CpcTiming.IoMicroseconds`), then runs
+  the rest after the instruction. Raster effects depend on it. Pinball
+  Dreams' split screen rolled until this and the CRTC's comparison timing
+  were right.
 - **CRTC at 1 MHz.** One character (two bytes of screen memory) per
   microsecond.
 - **AY-3-8912 at 1 MHz.** See [ay-3-8912.md](ay-3-8912.md).
