@@ -24,6 +24,7 @@ internal sealed unsafe class SdlVideo : IDisposable
     {
         _window = SDL_CreateWindow(title, displayWidth * scale, displayHeight * scale, SDL_WindowFlags.SDL_WINDOW_RESIZABLE);
         if (_window == null) throw SdlError.From(nameof(SDL_CreateWindow));
+        SetIcon();
 
         _renderer = SDL_CreateRenderer(_window, (byte*)null);
         if (_renderer == null) throw SdlError.From(nameof(SDL_CreateRenderer));
@@ -40,6 +41,32 @@ internal sealed unsafe class SdlVideo : IDisposable
     }
 
     public SDL_Window* Window => _window;
+
+    /// <summary>The window icon's size: assets/window-icon.raw is 128 x 128.</summary>
+    private const int IconSize = 128;
+
+    /// <summary>
+    /// Gives the window CPCRaku's icon, made by assets/build-icon.ps1. On
+    /// Windows SDL already takes the program's own icon, which has every
+    /// size, so this is for Linux. A missing icon is no reason to stop.
+    /// </summary>
+    private void SetIcon()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        using var stream = typeof(SdlVideo).Assembly.GetManifestResourceStream("window-icon.raw");
+        if (stream is null || stream.Length != IconSize * IconSize * 4) return;
+        byte[] pixels = new byte[stream.Length];
+        stream.ReadExactly(pixels);
+        fixed (byte* p = pixels)
+        {
+            // B, G, R, A in memory: ARGB8888 on a little-endian machine.
+            SDL_Surface* surface = SDL_CreateSurfaceFrom(IconSize, IconSize,
+                SDL_PixelFormat.SDL_PIXELFORMAT_ARGB8888, (IntPtr)p, IconSize * 4);
+            if (surface == null) return;
+            SDL_SetWindowIcon(_window, surface);   // SDL copies it
+            SDL_DestroySurface(surface);
+        }
+    }
 
     public void SetTitle(string title) => SDL_SetWindowTitle(_window, title);
 

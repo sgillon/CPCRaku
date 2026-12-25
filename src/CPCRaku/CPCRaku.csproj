@@ -8,7 +8,14 @@
     <OutputType>WinExe</OutputType>
     <RootNamespace>CPCRaku</RootNamespace>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- The program's icon on Windows; made by assets\build-icon.ps1. -->
+    <ApplicationIcon>..\..\assets\CPCRaku.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <!-- The window's icon on Linux, set through SDL (SdlVideo.SetIcon). -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\assets\window-icon.raw" LogicalName="window-icon.raw" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\CPCRaku.Core\CPCRaku.Core.csproj" />

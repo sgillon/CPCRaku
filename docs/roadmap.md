@@ -494,15 +494,19 @@ saving to tape.
   The next step is a trace of what it reads after track 16, and what its
   protection checks, compared with the disk image, and a try in WinAPE
   to rule out the image itself.
-- **An icon** (the user's idea, 2026-12-04): unimportant, but it makes
-  CPCRaku feel more real. It goes on the Windows program
-  (`<ApplicationIcon>`, for Explorer, the taskbar and LaunchBox) and on the
-  window, through `SDL_SetWindowIcon`, which covers Linux too. MZRaku
-  already has one (`MZRaku.ico`: 16, 32, 48 and 256 pixels, made from a PNG
-  by `assets/build-icon.ps1`), so CPCRaku's could follow the same pattern,
-  and perhaps its look, so the family matches. The design is the user's to
-  choose. It must be original: Amstrad's logo and name are trademarks, so
-  neither can be used.
+- Done: **an icon** (the user's idea, 2026-12-04; the user's design,
+  2026-12-25): unimportant, but it makes CPCRaku feel more real. The
+  picture is `assets/icon_logo.jpg`, and `assets/build-icon.ps1` makes the
+  icons from it, as MZRaku's does. The rounded square is cut from its white
+  background with transparent corners. The name can't be read below about
+  100 pixels, so sizes of 64 and under show the emblem alone.
+  `CPCRaku.ico` (16 to 256 pixels) is the Windows program's icon
+  (`<ApplicationIcon>`, for Explorer, the taskbar and LaunchBox), and SDL
+  gives it to the window too. On Linux the window gets
+  `window-icon.raw` (128 pixels, the emblem) through `SDL_SetWindowIcon`.
+  It's original: no Amstrad logo or name. Checked by hand on Windows, and
+  under WSLg, where it shows in the taskbar. WSLg draws the window's frame
+  itself and puts no icon in it.
 - **Scanlines** (brought forward from v1.0.0, 2026-12-04): optional
   darker lines between the CPC's lines, to break up the picture in full
   screen as a monitor would. The picture already doubles each line, so
