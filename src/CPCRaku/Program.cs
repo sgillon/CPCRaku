@@ -57,6 +57,9 @@ internal static unsafe class Program
           --profile=FILE|none   Use this game profile, or none, rather than
                                 the one that matches the disks.
           --display=N           Window scale, 1 to 3 (default 1).
+          --scanlines[=off]     Darken every second row of the picture, as
+                                the gaps between a monitor's lines would
+                                (off by default; screenshots never have them).
           --frames=N            Stop after N frames (50 a second).
           --headless            No window: run --frames frames (default 250) and stop.
           --screenshot=FILE     Save the last frame as a PNG.
@@ -65,11 +68,12 @@ internal static unsafe class Program
           --type-at=N           The frame to start typing at (default 100).
 
         A playlist (.m3u) lists images one per line, relative to it. Lines
-        starting #CPCRAKU: give settings, such as #CPCRAKU:run=PIRATES.BIN or
-        #CPCRAKU:model=6128; the command line wins. Files the software saves
-        go in the saves folder next to CPCRaku, in a folder named after the
-        image or playlist. A disk the software writes sectors to is kept there
-        too (in "disks") and used instead of the original next time.
+        starting #CPCRAKU: give settings, such as #CPCRAKU:run=PIRATES.BIN,
+        #CPCRAKU:model=6128 or #CPCRAKU:scanlines; the command line wins.
+        Files the software saves go in the saves folder next to CPCRaku, in a
+        folder named after the image or playlist. A disk the software writes
+        sectors to is kept there too (in "disks") and used instead of the
+        original next time.
 
         Game profiles, in the profiles folder next to CPCRaku, tell it how
         particular games change disks and save. Put your own in profiles\user,
@@ -81,7 +85,7 @@ internal static unsafe class Program
 
         Keys are mapped by character: what a key types on the PC, it types on
         the CPC. The keypad is the CPC's F0 to F9; Alt or End is COPY; Delete is
-        CLR; F11 or Alt+Enter is full screen.
+        CLR; F11 or Alt+Enter is full screen; F7 turns scanlines on and off.
         """;
 
     /// <summary>
@@ -107,6 +111,7 @@ internal static unsafe class Program
             RunLog.Start(args);
         bool sdlTest = false, about = false, headless = false, traps = true, modelGiven = false, logFiles = false, listFiles = false, verbose = false;
         int scale = 1;
+        bool? scanlines = null;   // null: as the playlist says, else off
         long frames = -1, typeAt = DefaultTypeAt;
         var model = CpcModel.Cpc6128;
         string? screenshotPath = null, wavPath = null, typeText = null, run = null, profileOption = null;
@@ -119,6 +124,8 @@ internal static unsafe class Program
             else if (arg == "--sdl-test") sdlTest = true;
             else if (arg == "--about") about = true;
             else if (TryValue(arg, "--display=", out var d) && int.TryParse(d, out scale) && scale is >= 1 and <= 3) { }
+            else if (arg == "--scanlines") scanlines = true;
+            else if (TryValue(arg, "--scanlines=", out var sl) && ParseOnOff(sl) is { } on) scanlines = on;
             else if (TryValue(arg, "--frames=", out var f) && long.TryParse(f, out frames) && frames >= 0) { }
             else if (arg == "--headless") headless = true;
             else if (TryValue(arg, "--model=", out var m) && ParseModel(m) is { } chosen) { model = chosen; modelGiven = true; }
@@ -194,6 +201,9 @@ internal static unsafe class Program
                     case "run" when value.Length > 0:
                         run ??= value;
                         break;
+                    case "scanlines" when (value.Length == 0 ? true : ParseOnOff(value)) is { } on:
+                        scanlines ??= on;
+                        break;
                     default:
                         Console.Error.WriteLine($"Ignoring the playlist setting {name}={value}: not one CPCRaku knows.");
                         break;
@@ -225,18 +235,26 @@ internal static unsafe class Program
                 : $"Autostart: {choice.Command.TrimEnd().Replace("\n", " then ")} ({choice.Reason}).");
         }
 
+        // Files saved to tape, kept with the game's other saves (or the plain
+        // CPC's, with nothing loaded). One for every machine of the run.
+        var tapeSaves = new TapeSaves(Path.Combine(savesFolder ?? Path.Combine(AppContext.BaseDirectory, "saves", "CPC"), "tape"))
+        {
+            Warn = Console.Error.WriteLine,
+        };
+
         // A machine of the given model with the media in, and its autostart.
         (CpcMachine, AutoStarter?) Start(CpcModel startModel)
         {
             var roms = SystemRoms.Load(Path.Combine(AppContext.BaseDirectory, "roms"), startModel, Console.Error.WriteLine);
             var machine = new CpcMachine(startModel, roms);
             machine.InstantTape = traps;
+            machine.Cassette.Saves = tapeSaves;
+            if (logFiles) machine.Cassette.Trace = line => Console.WriteLine($"[frame {machine.Frame}] {line}");
             if (media is not null && media.Tapes.Count > 0)
             {
                 machine.UseTapes(media.Tapes.Select(t => t.Tape).ToList());
                 machine.TapeChanged += tape =>
                     Console.WriteLine($"[frame {machine.Frame}] Tape {tape + 1} in: {media.Tapes[tape].Name}.");
-                if (logFiles) machine.Cassette.Trace = line => Console.WriteLine($"[frame {machine.Frame}] {line}");
             }
             if (media is { Disks.Count: > 0 } && traps)
             {
@@ -266,6 +284,16 @@ internal static unsafe class Program
         {
             return Fail(ex.Message);
         }
+        tapeSaves.Saved += (file, path) =>
+        {
+            Console.WriteLine($"[frame {session.Machine.Frame}] Saved {file} to tape, as {path}.");
+            session.Status($"Saved {file} to tape");
+        };
+        tapeSaves.SaveFailed += (file, error) =>
+        {
+            Console.WriteLine($"[frame {session.Machine.Frame}] {file} couldn't be saved to tape: {error}");
+            session.Tell($"{file} couldn't be saved: {error}");
+        };
         if (diskSaves is not null)
         {
             diskSaves.Saved += disk => session.Status($"Saved the changes to disk {disk + 1}");
@@ -274,7 +302,8 @@ internal static unsafe class Program
 
         int result = headless
             ? HeadlessMode.Run(session, frames < 0 ? 250 : frames, screenshotPath, wavPath, typeText, typeAt)
-            : RunWindow(session, scale, Math.Max(frames, 0), screenshotPath, typeText, typeAt, media?.Name ?? "CPC");
+            : RunWindow(session, scale, Math.Max(frames, 0), screenshotPath, typeText, typeAt, media?.Name ?? "CPC",
+                scanlines ?? false);
         diskSaves?.Save();   // anything written in the last second
         return result;
     }
@@ -340,13 +369,13 @@ internal static unsafe class Program
     }
 
     private static int RunWindow(GameSession session, int scale, long frames, string? screenshotPath,
-        string? typeText, long typeAt, string name)
+        string? typeText, long typeAt, string name, bool scanlines)
     {
         if (!SDL_Init(SDL_InitFlags.SDL_INIT_VIDEO | SDL_InitFlags.SDL_INIT_AUDIO | SDL_InitFlags.SDL_INIT_GAMEPAD))
             return Fail(SdlError.From(nameof(SDL_Init)).Message);
         try
         {
-            return WindowMode.Run(session, scale, frames, screenshotPath, typeText, typeAt, name);
+            return WindowMode.Run(session, scale, frames, screenshotPath, typeText, typeAt, name, scanlines);
         }
         catch (Exception ex)
         {
@@ -405,6 +434,14 @@ internal static unsafe class Program
         else SDL_ShowSimpleMessageBox(SDL_MessageBoxFlags.SDL_MESSAGEBOX_INFORMATION, "CPCRaku", Usage, null);
         return 0;
     }
+
+    /// <summary>on/off (also yes/no, true/false, 1/0), or null for anything else.</summary>
+    private static bool? ParseOnOff(string text) => text.ToLowerInvariant() switch
+    {
+        "on" or "yes" or "true" or "1" => true,
+        "off" or "no" or "false" or "0" => false,
+        _ => null,
+    };
 
     private static CpcModel? ParseModel(string text) => text switch
     {

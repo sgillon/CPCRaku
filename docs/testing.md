@@ -47,6 +47,7 @@ Run `CPCRaku --help` to see all the options.
 | Gamepad B (or Y) | The second fire button. |
 | A joystick (not a gamepad) | The stick moves, the first button fires, and the second is the second fire button. |
 | F11 or Alt+Enter | Full screen. |
+| F7 | Scanlines on and off: every second row darkened, as on a monitor. |
 | F9 | Pause, and carry on. |
 | F10 | Start the game again from the beginning (a reset). |
 | F12 | Save a screenshot, in the `screenshots` folder. |

@@ -14,10 +14,10 @@ This is a list of all of the games tested so far with CPCRaku, as of
 | Cobra | Ocean | Tape | 1 | ANY | Yes | N/A | | |
 | Deflektor | Gremlin Graphics | Tape | 1 | ANY | Yes | N/A | | |
 | Elite | Firebird | Disk | 1 | ANY | Yes | Y | | |
-| Elite | Firebird | Tape | 1 | ANY | Yes | N | | Saving to tape comes in v0.6. |
+| Elite | Firebird | Tape | 1 | ANY | Yes | Y | | Saves its commander with its own copy of the firmware's tape routines: kept, and loaded again from the Access Menu. |
 | Firelord | Hewson Consultants | Disk | 1 | ANY | Yes* | N/A | | *The [cr Mickey] version goes to a blank screen after loading: its loader has a timing race that instant loading loses (the menu is drawn in black). Use the original. |
-| Football Manager | Addictive Games | Tape | 1 | ANY | Yes | N | | Saving to tape comes in v0.6. |
-| Footballer of the Year | Gremlin Graphics | Disk | 1 | ANY | Yes | N* | | *Tested disk version wants to save to tape (coming in v0.6) |
+| Football Manager | Addictive Games | Tape | 1 | ANY | Yes | Y | | Saves to tape through the firmware. |
+| Footballer of the Year | Gremlin Graphics | Disk | 1 | ANY | Yes | Y | | The disk version saves to tape, with the Spectrum ROM's routine converted for the CPC: kept as a tape save. |
 | Formula One | CRL | Disk | 1 | ANY | Yes | ? | | |
 | Gauntlet | US Gold | Disk | 1 | 6128 | Yes | N/A | | |
 | Gauntlet (CP/M version) | US Gold | Disk | 1 | ANY | Yes | N/A | | |

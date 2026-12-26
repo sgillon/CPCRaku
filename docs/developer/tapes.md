@@ -204,9 +204,89 @@ sides, no sample tape sets it off. A.P.B. given only side A does, as it
 asks for side B, and the session shows a notice saying to put both sides
 in a zip or a playlist.
 
+## Saving to tape
+
+Files the software saves through the firmware are kept, each as a CDT of
+its own in `saves\<game>\tape\` (`saves\CPC\tape\` with nothing loaded),
+named after the file: one saved as `SCORES` becomes `SCORES.cdt`. Code:
+`CassetteTraps` and `TapeSaves`.
+
+- **Writing.** The firmware writes every record through the routine that
+  `CAS WRITE` (&BC9E) jumps to: the sync byte in `A`, `DE` bytes at `HL`.
+  `CAS OUT CLOSE` and the rest call it for each header and data record.
+  The trap takes the record (from the RAM, as the firmware does: a BASIC
+  program sits under the lower ROM) and returns with carry set, as a
+  good write would. Nothing is played, and the wait in `CAS START MOTOR`
+  is skipped. "Press REC and PLAY then any key" is answered for the
+  player, as "Press PLAY" is.
+- **Keeping.** `TapeSaves` gathers the records into files: a header with
+  the first-block flag (or block 1) starts one, and the data record after
+  a header with the last-block flag finishes it. The finished file is
+  written as TZX "turbo data" blocks (&11) at the firmware's own speed
+  (1000 baud: 1167 and 2334 T-state pulses, a 4096-pulse pilot, a
+  zero-bit sync, four &FF trailer bytes), so other emulators load it too.
+  A file saved again replaces the copy before, as a player recording over
+  it would. A file never finished (the game abandoned it) isn't kept.
+- **Reading back.** `CAS IN OPEN` (&BC77) is watched, not trapped: with
+  a name (`B` characters at `HL`) that has been saved, the record reader
+  serves the saved file's records first, whatever tape is in, and leaves
+  the tape where it is. Names match as the firmware matches them: in
+  capitals, without padding. A read with no name takes the next file on
+  the tape, as the firmware does.
+
+A disk game that saves to tape (`|TAPE.OUT`, as Footballer of the Year's
+disk version does) is kept the same way, with no tape image at all.
+
+### Copies of the tape routines
+
+Games that save without the firmware rarely invent their own way: they
+bring a copy of a well-known routine and call it as the original is
+called. `TapeRoutines` finds two families in RAM, every 10 frames, by
+their instructions with the addresses left out (a moved copy has other
+addresses), and `CassetteTraps` traps them as it traps the firmware:
+
+| Family | Found by | Called with | Seen in |
+|---|---|---|---|
+| The firmware's CAS WRITE and CAS READ, moved into RAM | their shape (`CALL setup; PUSH AF; ...`), the setup's first instructions, and the record writer's, or the byte handler's `LD (IX+0),A` (which tells CAS READ from CAS CHECK) | sync in `A`, `DE` bytes at `HL` | Elite (cassette): its commander, 104 bytes at &46AC |
+| The ZX Spectrum ROM's SA-BYTES and LD-BYTES, converted for the CPC | SA-BYTES' first 14 bytes; LD-BYTES' byte loop, with its start (`INC D; EX AF,AF'; DEC D`) before and its end (`LD A,D; OR E; JR NZ`) after | flag in `A`, `DE` bytes at `IX` | Footballer of the Year (disk): 1498 bytes at &1DCA |
+
+The patterns match the firmware's own routines in both OS ROMs, and
+nothing else there (a test checks).
+
+These saves have no name, so each block is kept as a CDT of its own,
+named by its family, address, length and sync (or flag) byte:
+`firmware-46AC-0068-16.cdt`, `spectrum-1DCA-05DA-01.cdt`. A game loads
+its save with the registers it saved it with, so a load is answered from
+the block with the same four, unless the game's own tape may be what it's
+reading: the tape comes first when its next record fits the load, or its
+next block is a signal CPCRaku can't read (a direct recording). So
+Elite's game, read through the same copy of CAS READ at start-up, comes
+from its tape, and its commander, read once the tape is done, from the
+save. A Spectrum-style load answered from a save carries on from the end
+of the routine's byte loop, as if it had read every byte, so the
+routine's own way out (putting the border and the PPI back) runs.
+
+The copies don't read the game's own tape instantly: they're often in
+protected loaders, and Elite, given its last two blocks instantly through
+its copy, crashes as it starts (an interrupt arrives while it rewrites the
+interrupt's jump).
+
+### Saves that can't be kept
+
+Software that writes to tape with its own routine can't be kept: the
+signal goes nowhere. `CpcMachine.TapeWriteLost` is raised once when the
+cassette output changes 1000 times with the motor on (about half a
+second of writing) and no record has gone through the firmware, and the
+session tells the player the save can't be kept.
+
 ## Not done yet
 
 - Rewinds: the rules in
   [feasibility-and-architecture.md](../feasibility-and-architecture.md#changing-disks-and-tapes-automatically)
   for a game that wants an earlier block again.
-- Saving to tape (through the file traps, as files): planned for v0.6, see the [roadmap](../roadmap.md#v06-protection-and-swapping).
+- Saved files read with no name: they come from the tape, as the saves
+  can't tell which file is wanted. (Blocks saved without a header are
+  found by their registers, above.)
+- Save routines of other families (turbo savers with their own
+  encoding): the save gets the notice above. If more games turn up
+  sharing one, it can be added to `TapeRoutines`.

@@ -34,6 +34,12 @@ public sealed class Ppi8255
 
     public bool CassetteMotor => (_portC & 0x10) != 0;
 
+    /// <summary>
+    /// How many times the cassette output (port C bit 5) has changed: software
+    /// writing to tape itself toggles it about two thousand times a second.
+    /// </summary>
+    public long CassetteOutChanges { get; private set; }
+
     /// <summary>The cassette input (port B bit 7). Tape arrives in v0.5.</summary>
     public bool CassetteIn { get; set; }
 
@@ -57,6 +63,13 @@ public sealed class Ppi8255
     };
 
     public void Write(int port, byte value)
+    {
+        byte before = _portC;
+        WritePort(port, value);
+        if (((before ^ _portC) & 0x20) != 0) CassetteOutChanges++;
+    }
+
+    private void WritePort(int port, byte value)
     {
         switch (port)
         {

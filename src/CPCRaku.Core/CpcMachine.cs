@@ -99,6 +99,35 @@ public sealed class CpcMachine : IIoBus
     /// </summary>
     public event Action? TapesRanOut;
 
+    /// <summary>
+    /// Raised once if the software writes to tape itself, with its own routine
+    /// rather than the firmware's: CPCRaku can't keep what it writes. It's
+    /// taken as writing when the cassette output changes
+    /// <see cref="OwnTapeWriteChanges"/> times with the motor on (about half a
+    /// second's worth at the firmware's speed), with no record written
+    /// through the firmware meanwhile.
+    /// </summary>
+    public event Action? TapeWriteLost;
+
+    /// <summary>Cassette output changes, with the motor on, that count as the software writing to tape itself.</summary>
+    public const int OwnTapeWriteChanges = 1000;
+
+    private long _outChangesFrom = -1, _outRecordsFrom;
+    private bool _writeLostReported;
+
+    private void CheckOwnTapeWrites()
+    {
+        if (_writeLostReported) return;
+        if (!Ppi.CassetteMotor || Cassette.RecordsWritten != _outRecordsFrom)
+        {
+            (_outChangesFrom, _outRecordsFrom) = (Ppi.CassetteOutChanges, Cassette.RecordsWritten);
+            return;
+        }
+        if (Ppi.CassetteOutChanges - _outChangesFrom < OwnTapeWriteChanges) return;
+        _writeLostReported = true;
+        TapeWriteLost?.Invoke();
+    }
+
     /// <summary>How long a loader must go on reading at the end of the last tape before <see cref="TapesRanOut"/>: 2 seconds.</summary>
     public const int RanOutFrames = 100;
 
@@ -259,6 +288,7 @@ public sealed class CpcMachine : IIoBus
         while (Screen.FramesCompleted < target && Microseconds < limit) Step();
         Frame++;
         CheckTapesRanOut();
+        CheckOwnTapeWrites();
         FrameCompleted?.Invoke();
     }
 
@@ -300,7 +330,7 @@ public sealed class CpcMachine : IIoBus
             if (Cassette.AtPrompt())
             {
                 // "Press PLAY then any key": the tape is always ready.
-                if (Tape.Tape != null && !Typing.IsTyping) Typing.Enqueue(" ");
+                if (Cassette.CanAnswerPrompt && !Typing.IsTyping) Typing.Enqueue(" ");
             }
             else if ((pc == _keyWaitAddress || pc == _keyWaitAddress2) && Memory.LowerRomEnabled) HasWaitedForKey = true;
             byte op = Memory.Read(pc);

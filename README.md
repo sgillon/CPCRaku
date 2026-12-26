@@ -35,9 +35,9 @@ picks the program, types the command behind a black screen, and shows the
 game as it starts. Tapes in the firmware's format load instantly. Tapes
 with their own loaders play at top speed, showing their loading screens,
 and the next side goes in by itself when one ends. Saved games go in `saves\` 
-next to CPCRaku, whether the game savesfiles, writes to the disk itself, or (with 
+next to CPCRaku, whether the game saves files, writes to the disk itself, saves to tape, or (with 
 a game profile) asks for a save disk of its own. Gamepads and joysticks are the CPC's joysticks. 
-The plan is in [docs/roadmap.md](docs/roadmap.md), and thereasoning behind it in
+The plan is in [docs/roadmap.md](docs/roadmap.md), and the reasoning behind it in
 [docs/feasibility-and-architecture.md](docs/feasibility-and-architecture.md).
 
 ```
@@ -50,6 +50,8 @@ CPCRaku game.dsk --run=none   just boot, with game.dsk in drive A
 CPCRaku --model=464        the CPC 464 (given a disk, it gets the DDI-1;
                            a game that needs a 6128 starts again on one)
 CPCRaku game.dsk --verbose    show disks, tapes, loads and saves on screen
+CPCRaku game.dsk --scanlines  darken every second row, as a monitor's
+                              gaps between lines would
 CPCRaku --sdl-test         check the window, sound, keyboard and gamepads
 CPCRaku --about            ROM copyright notice and ROM check
 CPCRaku --help             every option
@@ -60,6 +62,7 @@ A playlist lists images one per line, relative to itself. Lines starting
 
 ```
 #CPCRAKU:run=PIRATES.BIN
+#CPCRAKU:scanlines
 Pirates (1987)(Microprose Software)(Disk 1 of 2).dsk
 Pirates (1987)(Microprose Software)(Disk 2 of 2).dsk
 ```
@@ -83,6 +86,7 @@ ESC key, so close the window (or hold Back + Start on a gamepad) to quit.
 
 | Key | |
 |---|---|
+| F7 | Turn scanlines on and off (see `--scanlines`) |
 | F8 | Dump the machine's state for a bug report, in `dumps\` |
 | F9 | Pause, and carry on |
 | F10 | Start the game again from the beginning |

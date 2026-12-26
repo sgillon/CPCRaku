@@ -11,7 +11,7 @@ namespace CPCRaku;
 /// Runs the machine in a window at the CPC's 50.08 frames a second, with
 /// sound. F11 or Alt+Enter toggles full screen; closing the window, or
 /// Back + Start held on a gamepad for a second, quits. Esc is the CPC's ESC
-/// key. F8 dumps the machine's state, F9 pauses, F10 starts the software
+/// key. F7 turns scanlines on and off, F8 dumps the machine's state, F9 pauses, F10 starts the software
 /// again, and F12 saves a screenshot. Page Down puts in the next disk (or
 /// tape side) and Page Up the one before, for disk changes CPCRaku misses.
 /// </summary>
@@ -40,12 +40,16 @@ internal static unsafe class WindowMode
 
     /// <param name="maxFrames">Stop after this many frames (0 = run until quit).</param>
     /// <param name="name">What's running (the image or playlist), for the names of screenshots and dumps.</param>
+    /// <param name="scanlines">True to darken every second row of the picture (see <see cref="SdlVideo.Scanlines"/>).</param>
     public static int Run(GameSession session, int scale, long maxFrames, string? screenshotPath,
-        string? typeText, long typeAt, string name)
+        string? typeText, long typeAt, string name, bool scanlines)
     {
         var machine = session.Machine;
         var autoStart = session.AutoStart;
-        using var video = new SdlVideo(Title(machine), Screen.Width, Screen.Height, Screen.Width, Screen.DisplayHeight, scale);
+        using var video = new SdlVideo(Title(machine), Screen.Width, Screen.Height, Screen.Width, Screen.DisplayHeight, scale)
+        {
+            Scanlines = scanlines,
+        };
         using var pads = new SdlGamepads();
         using var audio = OpenAudio();
         var samples = new float[SamplesPerFrame * 4 * SdlAudio.Channels];
@@ -74,6 +78,11 @@ internal static unsafe class WindowMode
                          (e.key.scancode == SDL_Scancode.SDL_SCANCODE_RETURN && (e.key.mod & SDL_Keymod.SDL_KMOD_ALT) != 0)):
                         video.ToggleFullscreen();
                         continue;
+                    case SDL_EventType.SDL_EVENT_KEY_DOWN when !e.key.repeat && e.key.scancode == SDL_Scancode.SDL_SCANCODE_F7:
+                        video.Scanlines = !video.Scanlines;
+                        Console.WriteLine($"[frame {machine.Frame}] Scanlines {(video.Scanlines ? "on" : "off")}.");
+                        session.Status($"Scanlines {(video.Scanlines ? "on" : "off")}", always: true);
+                        continue;
                     case SDL_EventType.SDL_EVENT_KEY_DOWN when !e.key.repeat && e.key.scancode == SDL_Scancode.SDL_SCANCODE_F8:
                         Dump(session, name);
                         continue;
@@ -95,7 +104,7 @@ internal static unsafe class WindowMode
                         session.ChangeMedia(-1);
                         continue;
                     case SDL_EventType.SDL_EVENT_KEY_DOWN or SDL_EventType.SDL_EVENT_KEY_UP when e.key.scancode is
-                        SDL_Scancode.SDL_SCANCODE_F8 or SDL_Scancode.SDL_SCANCODE_F9 or
+                        SDL_Scancode.SDL_SCANCODE_F7 or SDL_Scancode.SDL_SCANCODE_F8 or SDL_Scancode.SDL_SCANCODE_F9 or
                         SDL_Scancode.SDL_SCANCODE_F10 or SDL_Scancode.SDL_SCANCODE_F12 or
                         SDL_Scancode.SDL_SCANCODE_PAGEUP or SDL_Scancode.SDL_SCANCODE_PAGEDOWN:
                         continue;

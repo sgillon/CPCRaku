@@ -432,17 +432,25 @@ What testing 0.5.1 brought, and what going public needs (2026-12-04):
 The sector-ID swap rule, `|CPM` boot, the protected-disk edge cases, and
 saving to tape.
 
-- **Saving to tape.** Today a tape save is lost without a word: the
-  firmware's "Press REC and PLAY" prompt is answered for it, and the
-  signal it writes goes nowhere. Instead, trap the firmware's tape writes
-  (CAS OUT OPEN to CAS OUT DIRECT, or the record writer under them, as the
-  reads are trapped) and keep each file in `saves\<game>\`, as disk saves
-  are. When the game reads the file back, serve the saved copy before the
-  tape's own. A game with its own tape save routine gets a notice saying
-  the save can't be kept. Disk games save to tape too: Footballer of the
-  Year's disk version saves to tape, so its saves never reach AMSDOS. The
-  trap has to be on the cassette manager's own routines, wherever the
-  jumpblock points.
+- Done: **saving to tape** (2026-12-26). A tape save used to be lost
+  without a word. Now the record writer under CAS WRITE is trapped, as
+  the reader is, and each file the firmware saves is kept as a CDT of its
+  own in `saves\<game>\tape\`, at the firmware's speed so other emulators
+  load it too. When the software opens a file by a name that was saved,
+  the saved copy is read ahead of the tape's own. "Press REC and PLAY" is
+  answered for the player, and the motor's start wait skipped. A game
+  with its own tape save routine gets a notice saying the save can't be
+  kept. It works with no tape in, for disk games that save to tape
+  (Footballer of the Year's disk version). Tested from BASIC on the 464
+  and the 6128 (`|TAPE`): a program and a three-block binary file saved,
+  then loaded at the next start. Games that save with a copy of a
+  well-known routine are kept too (2026-12-26): a copy of the firmware's
+  CAS WRITE moved into RAM (Elite), or the ZX Spectrum ROM's SA-BYTES
+  converted for the CPC (Footballer of the Year). They're found by their
+  instructions, and each save is kept as a block, found again by the
+  registers the game loads it with. Elite's commander and Footballer of
+  the Year's save both go round, headless (by hand, to check). See
+  [tapes.md](developer/tapes.md#saving-to-tape).
 - Done: **changing disks and tapes by hand** (2026-12-03, the user's
   idea and keys). However hard we try, not every game's changes can be
   seen. Page Down puts in the next game disk, or the next tape side,
@@ -521,14 +529,16 @@ saving to tape.
   It's original: no Amstrad logo or name. Checked by hand on Windows, and
   under WSLg, where it shows in the taskbar. WSLg draws the window's frame
   itself and puts no icon in it.
-- **Scanlines** (brought forward from v1.0.0, 2026-12-04): optional
-  darker lines between the CPC's lines, to break up the picture in full
-  screen as a monitor would. The picture already doubles each line, so
-  every second row is darkened rather than black, keeping the picture
-  bright. Off by default; `--scanlines` turns them on, and a playlist can
-  set them with `#CPCRAKU:scanlines`. They join the window size in
-  `settings.ini` in v1.0.0. Screenshots stay without them, as the CPC
-  made the picture.
+- Done: **scanlines** (brought forward from v1.0.0, 2026-12-04; built
+  2026-12-26): optional darker lines between the CPC's lines, to break up
+  the picture in full screen as a monitor would. The picture already
+  doubles each line, so every second row is darkened rather than black
+  (to about 60%), keeping the picture bright. Off by default;
+  `--scanlines` turns them on (`--scanlines=off` overrides a playlist),
+  and a playlist can set them with `#CPCRAKU:scanlines`. A see-through
+  strip drawn over the picture does it, so screenshots and dumps stay
+  without them, as the CPC made the picture. They join the window size in
+  `settings.ini` in v1.0.0.
 
 **Done when** the two CP/M titles, Robocop, Rolling Thunder, Super Cauldron
 and Prehistorik 2 boot, Summer Games changes disks by itself, and a file
@@ -558,8 +568,11 @@ to their menu, so the player picks the event again. California Games'
 BMX still didn't start after the change. That turned out to be a damaged
 disk image (2026-12-26, above). Winter Games already changed disks
 through its files, and Summer Games 2 now starts by itself
-(`SUMMER2.BIN` matches the image's name with the middle left out). Still
-to go: tape saving.
+(`SUMMER2.BIN` matches the image's name with the middle left out).
+
+**Progress (2026-12-26):** files saved to tape through the firmware are
+kept, and load at the next start: from BASIC on both models, in the
+tests. Still to check: a game that saves through the firmware, by hand.
 
 ## v1.0.0: first public release
 

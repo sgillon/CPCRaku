@@ -199,6 +199,14 @@ public sealed class GameSession(Func<CpcModel, (CpcMachine Machine, AutoStarter?
                   "or a tape image may be incomplete.");
         };
 
+        machine.TapeWriteLost += () =>
+        {
+            Log?.Invoke($"[frame {machine.Frame}] The software is writing to tape itself, so what it writes can't be kept.");
+            Tell(machine.InstantTape
+                ? "This game saves to tape in its own way, so CPCRaku can't keep the save."
+                : "Saves to tape aren't kept with --traps=off.");
+        };
+
         if (AutoStart?.Notice is { } notice) Tell(notice);
     }
 

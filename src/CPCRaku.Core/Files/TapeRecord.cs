@@ -48,6 +48,32 @@ public static class TapeRecord
         return result;
     }
 
+    /// <summary>The trailer the firmware writes after a record's last segment.</summary>
+    private const int TrailerBytes = 4;
+
+    /// <summary>
+    /// A record as the firmware writes it, as a data block holds it: the sync
+    /// byte, the data in 256-byte segments (the last padded with zeros), each
+    /// followed by its CRC, then four &amp;FF bytes.
+    /// </summary>
+    public static byte[] Write(byte sync, ReadOnlySpan<byte> data)
+    {
+        int segments = Math.Max(1, (data.Length + SegmentSize - 1) / SegmentSize);
+        var record = new byte[1 + segments * StoredSegmentSize + TrailerBytes];
+        record[0] = sync;
+        for (int s = 0; s < segments; s++)
+        {
+            var segment = record.AsSpan(1 + s * StoredSegmentSize, SegmentSize);
+            int count = Math.Min(SegmentSize, data.Length - s * SegmentSize);
+            if (count > 0) data.Slice(s * SegmentSize, count).CopyTo(segment);
+            int crc = Crc(segment);
+            record[1 + s * StoredSegmentSize + SegmentSize] = (byte)(crc >> 8);
+            record[2 + s * StoredSegmentSize + SegmentSize] = (byte)crc;
+        }
+        record.AsSpan(record.Length - TrailerBytes).Fill(0xFF);
+        return record;
+    }
+
     /// <summary>The number of whole segments the block holds, if it's a firmware record with good CRCs.</summary>
     public static int Segments(TapeBlock block)
     {

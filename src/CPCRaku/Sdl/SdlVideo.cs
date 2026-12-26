@@ -38,9 +38,43 @@ internal sealed unsafe class SdlVideo : IDisposable
             SDL_TextureAccess.SDL_TEXTUREACCESS_STREAMING, frameWidth, frameHeight);
         if (_texture == null) throw SdlError.From(nameof(SDL_CreateTexture));
         SDL_SetTextureScaleMode(_texture, SDL_ScaleMode.SDL_SCALEMODE_NEAREST);
+
+        _scanlines = CreateScanlines(displayHeight);
     }
 
     public SDL_Window* Window => _window;
+
+    /// <summary>
+    /// True to darken every second row of the picture as shown, as the gaps
+    /// between a monitor's lines would. The picture's rows are already
+    /// doubled, so the CPC's lines keep their own brightness.
+    /// </summary>
+    public bool Scanlines { get; set; }
+
+    /// <summary>How much a scanline row is darkened: 0 leaves it, 255 makes it black.</summary>
+    private const byte ScanlineAlpha = 100;
+
+    private SDL_Texture* _scanlines;
+
+    /// <summary>
+    /// A one-pixel-wide strip, as tall as the picture as shown: clear on even
+    /// rows, part-see-through black on odd ones. Stretched over the picture,
+    /// it darkens every second row; screenshots come from the frame buffer,
+    /// so they never have it.
+    /// </summary>
+    private SDL_Texture* CreateScanlines(int displayHeight)
+    {
+        var texture = SDL_CreateTexture(_renderer, SDL_PixelFormat.SDL_PIXELFORMAT_ARGB8888,
+            SDL_TextureAccess.SDL_TEXTUREACCESS_STATIC, 1, displayHeight);
+        if (texture == null) throw SdlError.From(nameof(SDL_CreateTexture));
+        var rows = new uint[displayHeight];
+        for (int y = 1; y < displayHeight; y += 2) rows[y] = (uint)ScanlineAlpha << 24;
+        fixed (uint* p = rows)
+            SDL_UpdateTexture(texture, null, (IntPtr)p, sizeof(uint));
+        SDL_SetTextureBlendMode(texture, SDL_BlendMode.SDL_BLENDMODE_BLEND);
+        SDL_SetTextureScaleMode(texture, SDL_ScaleMode.SDL_SCALEMODE_NEAREST);
+        return texture;
+    }
 
     /// <summary>The window icon's size: assets/window-icon.raw is 128 x 128.</summary>
     private const int IconSize = 128;
@@ -84,11 +118,13 @@ internal sealed unsafe class SdlVideo : IDisposable
         SDL_SetRenderDrawColor(_renderer, 0, 0, 0, 255);
         SDL_RenderClear(_renderer);
         SDL_RenderTexture(_renderer, _texture, null, null);
+        if (Scanlines) SDL_RenderTexture(_renderer, _scanlines, null, null);
         SDL_RenderPresent(_renderer);
     }
 
     public void Dispose()
     {
+        if (_scanlines != null) { SDL_DestroyTexture(_scanlines); _scanlines = null; }
         if (_texture != null) { SDL_DestroyTexture(_texture); _texture = null; }
         if (_renderer != null) { SDL_DestroyRenderer(_renderer); _renderer = null; }
         if (_window != null) { SDL_DestroyWindow(_window); _window = null; }
