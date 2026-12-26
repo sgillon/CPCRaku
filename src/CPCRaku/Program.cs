@@ -80,6 +80,9 @@ internal static unsafe class Program
         where they win over the ones that come with CPCRaku; start from
         profiles\_template.ini.
 
+        settings.ini, next to CPCRaku, can set each controller's fire buttons;
+        start from settings.example.ini. --sdl-test shows the button numbers.
+
         Each run in a window is logged in the logs folder next to CPCRaku
         (the newest 10 are kept): send the log with a bug report.
 
@@ -311,6 +314,15 @@ internal static unsafe class Program
     /// <summary>The profiles folder next to CPCRaku; the user's own are in its <c>user</c> folder.</summary>
     private static string ProfilesFolder => Path.Combine(AppContext.BaseDirectory, "profiles");
 
+    /// <summary>Controllers' buttons from settings.ini next to CPCRaku, if it's there.</summary>
+    private static ControllerSettings LoadControllers()
+    {
+        string path = Path.Combine(AppContext.BaseDirectory, "settings.ini");
+        var settings = ControllerSettings.Load(path, Console.Error.WriteLine);
+        if (settings.Count > 0) Console.WriteLine($"settings.ini sets the buttons of {settings.Count} controller{(settings.Count == 1 ? "" : "s")}.");
+        return settings;
+    }
+
     private static void WarnProfile(string message) => Console.Error.WriteLine($"Profile {message}");
 
     /// <summary>The game profile whose [Match] files are on the disks, if any.</summary>
@@ -375,7 +387,7 @@ internal static unsafe class Program
             return Fail(SdlError.From(nameof(SDL_Init)).Message);
         try
         {
-            return WindowMode.Run(session, scale, frames, screenshotPath, typeText, typeAt, name, scanlines);
+            return WindowMode.Run(session, scale, frames, screenshotPath, typeText, typeAt, name, scanlines, LoadControllers());
         }
         catch (Exception ex)
         {
@@ -394,7 +406,7 @@ internal static unsafe class Program
 
         try
         {
-            return SdlTestMode.Run(scale, frames);
+            return SdlTestMode.Run(scale, frames, LoadControllers());
         }
         catch (Exception ex)
         {

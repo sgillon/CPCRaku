@@ -7,9 +7,9 @@
     Runs the tests, then publishes CPCRaku for win-x64 and linux-x64 as a
     single self-contained program (the .NET runtime and SDL are inside it,
     so nothing needs installing). Beside it go the ROMs, the game profiles,
-    the README, the licence, the testers' guide, the list of games tested
-    and the guide to making a game profile. Only files git tracks are
-    copied, so nothing local slips in.
+    the README, the licence, the example settings, the testers' guide, the
+    list of games tested and the guide to making a game profile. Only
+    files git tracks are copied, so nothing local slips in.
 
     Windows gets a zip. Linux gets a .tar.gz made in WSL, so the program
     keeps its execute permission; without WSL it gets a zip, and testers
@@ -45,7 +45,7 @@ if (-not $SkipTests) {
 }
 
 # The files beside the program, as git has them.
-$shipped = @(git ls-files roms profiles) + @('README.md', 'LICENSE')
+$shipped = @(git ls-files roms profiles) + @('README.md', 'LICENSE', 'settings.example.ini')
 if ($LASTEXITCODE -ne 0) { throw "git ls-files failed." }
 
 foreach ($rid in @('win-x64', 'linux-x64')) {
@@ -77,7 +77,7 @@ foreach ($rid in @('win-x64', 'linux-x64')) {
 
     $exe = if ($rid -like 'win-*') { 'CPCRaku.exe' } else { 'CPCRaku' }
     if (-not (Test-Path (Join-Path $stage $exe))) { throw "The publish made no $exe." }
-    $extra = Get-ChildItem $stage -File | Where-Object { $_.Name -notin @($exe, 'README.md', 'LICENSE', 'TESTING.md', 'PROFILES.md', 'GAMES.md') }
+    $extra = Get-ChildItem $stage -File | Where-Object { $_.Name -notin @($exe, 'README.md', 'LICENSE', 'settings.example.ini', 'TESTING.md', 'PROFILES.md', 'GAMES.md') }
     if ($extra) { Write-Warning "Unexpected files beside the program: $($extra.Name -join ', ')" }
 
     $zip = Join-Path $artifacts "$name.zip"

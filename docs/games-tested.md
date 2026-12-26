@@ -1,7 +1,7 @@
 ﻿# Games tested
 
 This is a list of all of the games tested so far with CPCRaku, as of
-0.5.2-experimental.
+0.6.0-experimental.
 
 | Game | Publisher | Format | Sides¹ | Model² | Works?³ | Saves?⁴ | Profile⁵ | Note |
 |---|---|---|---|---|---|---|---|---|

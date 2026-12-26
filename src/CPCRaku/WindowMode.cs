@@ -1,6 +1,7 @@
 using CPCRaku.Core;
 using CPCRaku.Core.Launch;
 using CPCRaku.Core.Video;
+using CPCRaku.Profiles;
 using CPCRaku.Sdl;
 using SDL;
 using static SDL.SDL3;
@@ -41,8 +42,9 @@ internal static unsafe class WindowMode
     /// <param name="maxFrames">Stop after this many frames (0 = run until quit).</param>
     /// <param name="name">What's running (the image or playlist), for the names of screenshots and dumps.</param>
     /// <param name="scanlines">True to darken every second row of the picture (see <see cref="SdlVideo.Scanlines"/>).</param>
+    /// <param name="controllers">Controllers' buttons from settings.ini.</param>
     public static int Run(GameSession session, int scale, long maxFrames, string? screenshotPath,
-        string? typeText, long typeAt, string name, bool scanlines)
+        string? typeText, long typeAt, string name, bool scanlines, ControllerSettings controllers)
     {
         var machine = session.Machine;
         var autoStart = session.AutoStart;
@@ -50,7 +52,7 @@ internal static unsafe class WindowMode
         {
             Scanlines = scanlines,
         };
-        using var pads = new SdlGamepads();
+        using var pads = new SdlGamepads(controllers);
         using var audio = OpenAudio();
         var samples = new float[SamplesPerFrame * 4 * SdlAudio.Channels];
         var keyboard = new SdlKeyboard();
@@ -115,8 +117,7 @@ internal static unsafe class WindowMode
             // Back + Start held on any pad: the launcher-friendly way out.
             bool comboDown = false;
             for (int i = 0; i < pads.Count; i++)
-                comboDown |= pads.Button(i, SDL_GamepadButton.SDL_GAMEPAD_BUTTON_BACK) &&
-                             pads.Button(i, SDL_GamepadButton.SDL_GAMEPAD_BUTTON_START);
+                comboDown |= pads.Pressed(i, ControllerButton.Back) && pads.Pressed(i, ControllerButton.Start);
             quitHeld = comboDown ? quitHeld + 1 : 0;
             if (quitHeld >= QuitHoldFrames) quit = true;
 

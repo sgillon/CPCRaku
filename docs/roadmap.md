@@ -289,7 +289,7 @@ to a game.
   Pawn's profile (shipped) changes to side 2 on one key, and the game
   saves and restores through `saves\`.
 - Not done (later, if games need them): swapping disks by sector ID for
-  loaders that bypass AMSDOS. (Disk hotkeys came in v0.6.)
+  loaders that bypass AMSDOS (now under Later). (Disk hotkeys came in v0.6.)
 
 ## v0.5: tape and the 464
 
@@ -429,8 +429,18 @@ What testing 0.5.1 brought, and what going public needs (2026-12-04):
 
 ## v0.6: protection and swapping
 
-The sector-ID swap rule, `|CPM` boot, the protected-disk edge cases, and
-saving to tape.
+Complete (2026-12-26), released for testing as 0.6.0-experimental.
+Protected disks and CP/M titles boot, the disk changes CPCRaku couldn't
+see are made by the read-again rule or by hand, files saved to tape are
+kept, and the picture holds through CRTC tricks such as Pinball Dreams'.
+Also scanlines, an icon, and each controller's buttons in `settings.ini`.
+
+The plan began with a sector-ID swap rule and "the protected-disk edge
+cases". Neither was needed: the read-again rule made the disk changes the
+games needed (Pinball Dreams' two disks have the same sector IDs, so
+swapping by ID couldn't have told them apart), and every protected game
+tried so far plays. Swapping by sector ID moves to Later, for when a game
+needs it. `|CPM` boot was done earlier.
 
 - Done: **saving to tape** (2026-12-26). A tape save used to be lost
   without a word. Now the record writer under CAS WRITE is trapped, as
@@ -449,7 +459,8 @@ saving to tape.
   converted for the CPC (Footballer of the Year). They're found by their
   instructions, and each save is kept as a block, found again by the
   registers the game loads it with. Elite's commander and Footballer of
-  the Year's save both go round, headless (by hand, to check). See
+  the Year's save both go round, headless and by hand (the user checked
+  them, with Football Manager and Level 9's Silicon Dreams). See
   [tapes.md](developer/tapes.md#saving-to-tape).
 - Done: **changing disks and tapes by hand** (2026-12-03, the user's
   idea and keys). However hard we try, not every game's changes can be
@@ -470,6 +481,18 @@ saving to tape.
   joystick SDL has no mapping for, which CPCRaku ignored. Now any joystick
   that can steer and fire is a CPC joystick, and the log names each
   controller as it connects.
+- Done: **each controller's buttons** (the user's request, 2026-12-26).
+  The user's Competition Pro connects as either of two devices, and its
+  buttons came out in different places in each. Now `settings.ini` next
+  to CPCRaku can set the fire buttons, and Back and Start, for each
+  controller: a `[Controller 0079:181C]` section, named by the USB IDs
+  (or by the name in the log), with the controller's own button numbers.
+  They're looked up as each controller connects, so a joystick that comes
+  back as the other device gets that one's buttons. `settings.example.ini`
+  ships, explaining it, so a new version never overwrites anyone's
+  `settings.ini`. `--sdl-test` shows the IDs and button numbers. This is
+  the start of `settings.ini` (planned for v1.0.0); per-game controls and
+  key mapping are still to come.
 - Done: **Pinball Dreams (2019, BG Games)** (the user's testing,
   2026-12-03; works since 2026-12-25).
   - Done: **the picture rolled once a table had loaded** (2026-12-25,
@@ -497,8 +520,8 @@ saving to tape.
     Everything after that comes through the game's own disk code, and disk
     2 has no AMSDOS files. Both disks have the same layout: tracks 0 and 1
     have IDs &C1 to &C9, and tracks 2 to 39 have 10 sectors (IDs 1 to 10,
-    staggered). So swapping by sector ID can't tell them apart. Next: trace
-    which sectors it reads after asking for disk 2, to find its disk check.
+    staggered). So swapping by sector ID can't tell them apart; the read-again
+    rule, below, does it.
   - Reported as [issue #1](https://github.com/sgillon/CPCRaku/issues/1),
     the first through the bug-report form.
 - Done: **the read-again rule** (2026-12-05), for Summer Games, World
@@ -572,7 +595,11 @@ through its files, and Summer Games 2 now starts by itself
 
 **Progress (2026-12-26):** files saved to tape through the firmware are
 kept, and load at the next start: from BASIC on both models, in the
-tests. Still to check: a game that saves through the firmware, by hand.
+tests. Checked by hand since: Football Manager saves through the
+firmware, and Elite and Footballer of the Year through their own copies of
+tape routines (all three load their saves at the next start).
+
+Packaged as 0.6.0-experimental (2026-12-26). Tests: 402.
 
 ## v1.0.0: first public release
 
@@ -589,6 +616,9 @@ tests. Still to check: a game that saves through the firmware, by hand.
 
 ## Later
 
+- Swapping disks by sector ID, for loaders that bypass AMSDOS (planned
+  for v0.4, then v0.6): when a game needs it. The read-again rule has
+  made every disk change needed so far.
 - Per-game shims: custom-loader acceleration (Speedlock first: three
   samples already), swap hints, key profiles.
 - CRTC type selection, and demo-level video accuracy.

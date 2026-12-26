@@ -1,4 +1,5 @@
 using CPCRaku.Core.Video;
+using CPCRaku.Profiles;
 using CPCRaku.Sdl;
 using SDL;
 using static SDL.SDL3;
@@ -10,7 +11,9 @@ namespace CPCRaku;
 /// computer without any emulation. Shows the CPC's 27 colours with a moving
 /// marker, plays a tone on request, reports the characters typed (the emulator
 /// maps keys by character, so this shows what it will receive) and reports
-/// gamepad input in the title bar.
+/// gamepad input in the title bar: the controller's IDs, and the buttons held
+/// by SDL's names and by the controller's own numbers, as settings.ini uses
+/// them.
 /// </summary>
 internal static unsafe class SdlTestMode
 {
@@ -23,11 +26,12 @@ internal static unsafe class SdlTestMode
     private static readonly TimeSpan QuitHold = TimeSpan.FromSeconds(1);
 
     /// <param name="maxFrames">Stop after this many frames (0 = run until quit).</param>
-    public static int Run(int scale, long maxFrames)
+    /// <param name="controllers">Controllers' buttons from settings.ini.</param>
+    public static int Run(int scale, long maxFrames, ControllerSettings controllers)
     {
         using var video = new SdlVideo("CPCRaku SDL test", FrameWidth, FrameHeight, Screen.Width, Screen.DisplayHeight, scale);
         using var audio = new SdlAudio();
-        using var pads = new SdlGamepads();
+        using var pads = new SdlGamepads(controllers);
         SDL_StartTextInput(video.Window);
 
         var frame = new FrameBuffer(FrameWidth, FrameHeight);
@@ -77,8 +81,7 @@ internal static unsafe class SdlTestMode
             // Back + Start held on any pad: the launcher-friendly way out.
             bool comboDown = false;
             for (int i = 0; i < pads.Count; i++)
-                comboDown |= pads.Button(i, SDL_GamepadButton.SDL_GAMEPAD_BUTTON_BACK) &&
-                             pads.Button(i, SDL_GamepadButton.SDL_GAMEPAD_BUTTON_START);
+                comboDown |= pads.Pressed(i, ControllerButton.Back) && pads.Pressed(i, ControllerButton.Start);
             quitHeld = comboDown ? quitHeld + TimeSpan.FromSeconds(1.0 / FramesPerSecond) : TimeSpan.Zero;
             if (quitHeld >= QuitHold) quit = true;
 
@@ -124,8 +127,14 @@ internal static unsafe class SdlTestMode
                 pads.Button(0, button))
                 held.Add(button.ToString().Replace("SDL_GAMEPAD_BUTTON_", ""));
 
+        var numbers = new List<int>();
+        for (int number = 0; number < pads.RawButtonCount(0); number++)
+            if (pads.RawButton(0, number)) numbers.Add(number);
+        string raw = numbers.Count > 0 ? $" | button {string.Join(' ', numbers)}" : "";
+
         float x = pads.Axis(0, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTX);
         float y = pads.Axis(0, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTY);
-        return $"CPCRaku SDL test | {tone} | {pads.Name(0)} | stick {x:+0.00;-0.00} {y:+0.00;-0.00} | {string.Join(' ', held)}{keys}";
+        return $"CPCRaku SDL test | {tone} | {pads.Name(0)} ({pads.Id(0)}) | stick {x:+0.00;-0.00} {y:+0.00;-0.00} | " +
+               $"{string.Join(' ', held)}{raw}{keys}";
     }
 }

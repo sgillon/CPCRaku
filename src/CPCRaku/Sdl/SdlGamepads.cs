@@ -1,3 +1,4 @@
+using CPCRaku.Profiles;
 using SDL;
 using static SDL.SDL3;
 
@@ -12,10 +13,19 @@ namespace CPCRaku.Sdl;
 /// two axes are the left stick, its first hat the d-pad, and its buttons 1
 /// to 4 the south, east, west and north buttons. It has no Back or Start.
 /// </summary>
-internal sealed unsafe class SdlGamepads : IDisposable
+/// <remarks>
+/// <c>settings.ini</c> can set a controller's fire, Back and Start buttons
+/// (see <see cref="ControllerSettings"/>), by the controller's own button
+/// numbers, which SDL's gamepad layout doesn't change. The settings are
+/// looked up as each controller connects, so a controller that comes back
+/// as something else gets that one's buttons.
+/// </remarks>
+internal sealed unsafe class SdlGamepads(ControllerSettings settings) : IDisposable
 {
-    /// <summary>SDL_Gamepad* or SDL_Joystick*, in connection order.</summary>
-    private readonly List<(nint Handle, bool IsGamepad)> _pads = [];
+    /// <summary>SDL_Gamepad* or SDL_Joystick*, in connection order, with the buttons settings.ini gives it.</summary>
+    private readonly List<(nint Handle, bool IsGamepad, ButtonMap? Map)> _pads = [];
+
+    public SdlGamepads() : this(ControllerSettings.None) { }
 
     // SDL_HAT_UP, _RIGHT, _DOWN and _LEFT.
     private const byte HatUp = 1, HatRight = 2, HatDown = 4, HatLeft = 8;
@@ -31,8 +41,11 @@ internal sealed unsafe class SdlGamepads : IDisposable
             {
                 SDL_Gamepad* pad = SDL_OpenGamepad(e.gdevice.which);
                 if (pad == null) return $"A gamepad could not be opened: {SDL_GetError()}";
-                _pads.Add(((nint)pad, true));
-                return $"Gamepad connected: {Name(_pads.Count - 1)}{Use(_pads.Count - 1)}.";
+                string name = SDL_GetGamepadName(pad) ?? "(unnamed)";
+                ushort vendor = SDL_GetGamepadVendor(pad), product = SDL_GetGamepadProduct(pad);
+                var map = settings.Find(vendor, product, name);
+                _pads.Add(((nint)pad, true, map));
+                return $"Gamepad connected: {name} ({Id(vendor, product)}; {Buttons(map)}){Use(_pads.Count - 1)}.";
             }
             case SDL_EventType.SDL_EVENT_JOYSTICK_ADDED when !SDL_IsGamepad(e.jdevice.which):
             {
@@ -43,16 +56,18 @@ internal sealed unsafe class SdlGamepads : IDisposable
                 int axes = SDL_GetNumJoystickAxes(stick), buttons = SDL_GetNumJoystickButtons(stick),
                     hats = SDL_GetNumJoystickHats(stick);
                 string name = SDL_GetJoystickName(stick) ?? "(unnamed)";
-                string id = $"{SDL_GetJoystickVendor(stick):x4}:{SDL_GetJoystickProduct(stick):x4}";
+                ushort vendor = SDL_GetJoystickVendor(stick), product = SDL_GetJoystickProduct(stick);
+                string id = Id(vendor, product);
                 string layout = $"{axes} axes, {buttons} buttons, {hats} hats";
                 if ((axes < 2 && hats < 1) || buttons < 1)
                 {
                     SDL_CloseJoystick(stick);
                     return $"Joystick ignored: {name} ({id}, {layout}): it can't steer and fire.";
                 }
-                _pads.Add(((nint)stick, false));
+                var map = settings.Find(vendor, product, name);
+                _pads.Add(((nint)stick, false, map));
                 return $"Joystick connected: {name} ({id}, {layout}; SDL has no gamepad mapping for it, " +
-                       $"so its stick moves and its first buttons fire){Use(_pads.Count - 1)}.";
+                       $"so its stick moves; {Buttons(map)}){Use(_pads.Count - 1)}.";
             }
             case SDL_EventType.SDL_EVENT_GAMEPAD_REMOVED:
                 return Remove(e.gdevice.which, gamepad: true);
@@ -63,6 +78,11 @@ internal sealed unsafe class SdlGamepads : IDisposable
         }
     }
 
+    private static string Id(ushort vendor, ushort product) => $"{vendor:X4}:{product:X4}";
+
+    private static string Buttons(ButtonMap? map) =>
+        map is null ? "usual buttons" : $"buttons from settings.ini [{map.Section}]";
+
     private static string Use(int index) =>
         index < 2 ? $": CPC joystick {index}" : ": not used, as the CPC has only joysticks 0 and 1";
 
@@ -70,7 +90,7 @@ internal sealed unsafe class SdlGamepads : IDisposable
     {
         for (int i = 0; i < _pads.Count; i++)
         {
-            var (handle, isGamepad) = _pads[i];
+            var (handle, isGamepad, _) = _pads[i];
             if (isGamepad != gamepad) continue;
             if ((isGamepad ? SDL_GetGamepadID((SDL_Gamepad*)handle) : SDL_GetJoystickID((SDL_Joystick*)handle)) != which)
                 continue;
@@ -84,14 +104,60 @@ internal sealed unsafe class SdlGamepads : IDisposable
 
     public string Name(int index)
     {
-        var (handle, isGamepad) = _pads[index];
+        var (handle, isGamepad, _) = _pads[index];
         return (isGamepad ? SDL_GetGamepadName((SDL_Gamepad*)handle) : SDL_GetJoystickName((SDL_Joystick*)handle))
             ?? "(unnamed)";
     }
 
+    /// <summary>The controller's USB vendor and product IDs, as settings.ini names them.</summary>
+    public string Id(int index)
+    {
+        var (handle, isGamepad, _) = _pads[index];
+        return isGamepad
+            ? Id(SDL_GetGamepadVendor((SDL_Gamepad*)handle), SDL_GetGamepadProduct((SDL_Gamepad*)handle))
+            : Id(SDL_GetJoystickVendor((SDL_Joystick*)handle), SDL_GetJoystickProduct((SDL_Joystick*)handle));
+    }
+
+    /// <summary>
+    /// Whether a CPC button (or Back or Start) is held: by the buttons
+    /// settings.ini gives the controller, or else where it usually is (fire 2
+    /// on A or X, fire 1 on B or Y).
+    /// </summary>
+    public bool Pressed(int index, ControllerButton button)
+    {
+        if (_pads[index].Map?.For(button) is { } numbers)
+        {
+            foreach (int number in numbers)
+                if (RawButton(index, number)) return true;
+            return false;
+        }
+        return button switch
+        {
+            ControllerButton.Fire2 => Button(index, SDL_GamepadButton.SDL_GAMEPAD_BUTTON_SOUTH) ||
+                                      Button(index, SDL_GamepadButton.SDL_GAMEPAD_BUTTON_WEST),
+            ControllerButton.Fire1 => Button(index, SDL_GamepadButton.SDL_GAMEPAD_BUTTON_EAST) ||
+                                      Button(index, SDL_GamepadButton.SDL_GAMEPAD_BUTTON_NORTH),
+            ControllerButton.Back => Button(index, SDL_GamepadButton.SDL_GAMEPAD_BUTTON_BACK),
+            ControllerButton.Start => Button(index, SDL_GamepadButton.SDL_GAMEPAD_BUTTON_START),
+            _ => false,
+        };
+    }
+
+    /// <summary>The controller's buttons by its own numbers (from 0), as settings.ini uses them.</summary>
+    public int RawButtonCount(int index) => SDL_GetNumJoystickButtons(Joystick(index));
+
+    /// <summary>Whether the controller's own button <paramref name="number"/> is held, whatever SDL's gamepad layout calls it.</summary>
+    public bool RawButton(int index, int number) => JoystickButton(Joystick(index), number);
+
+    private SDL_Joystick* Joystick(int index)
+    {
+        var (handle, isGamepad, _) = _pads[index];
+        return isGamepad ? SDL_GetGamepadJoystick((SDL_Gamepad*)handle) : (SDL_Joystick*)handle;
+    }
+
     public bool Button(int index, SDL_GamepadButton button)
     {
-        var (handle, isGamepad) = _pads[index];
+        var (handle, isGamepad, _) = _pads[index];
         if (isGamepad) return SDL_GetGamepadButton((SDL_Gamepad*)handle, button);
 
         var stick = (SDL_Joystick*)handle;
@@ -112,7 +178,7 @@ internal sealed unsafe class SdlGamepads : IDisposable
     /// <summary>Axis position from -1 to 1 (triggers 0 to 1).</summary>
     public float Axis(int index, SDL_GamepadAxis axis)
     {
-        var (handle, isGamepad) = _pads[index];
+        var (handle, isGamepad, _) = _pads[index];
         if (isGamepad) return Math.Max(SDL_GetGamepadAxis((SDL_Gamepad*)handle, axis) / 32767f, -1f);
 
         var stick = (SDL_Joystick*)handle;
@@ -128,12 +194,12 @@ internal sealed unsafe class SdlGamepads : IDisposable
     }
 
     private static bool JoystickButton(SDL_Joystick* stick, int button) =>
-        button < SDL_GetNumJoystickButtons(stick) && SDL_GetJoystickButton(stick, button);
+        stick != null && button < SDL_GetNumJoystickButtons(stick) && SDL_GetJoystickButton(stick, button);
 
     private static byte Hat(SDL_Joystick* stick) =>
         SDL_GetNumJoystickHats(stick) > 0 ? SDL_GetJoystickHat(stick, 0) : (byte)0;
 
-    private static void Close((nint Handle, bool IsGamepad) pad)
+    private static void Close((nint Handle, bool IsGamepad, ButtonMap? Map) pad)
     {
         if (pad.IsGamepad) SDL_CloseGamepad((SDL_Gamepad*)pad.Handle);
         else SDL_CloseJoystick((SDL_Joystick*)pad.Handle);

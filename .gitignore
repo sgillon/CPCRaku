@@ -21,6 +21,9 @@ TestResults/
 .DS_Store
 Thumbs.db
 
+# The user's own settings (settings.example.ini ships instead)
+settings.ini
+
 # Local Claude Code settings
 .claude/settings.local.json
 *.received.png

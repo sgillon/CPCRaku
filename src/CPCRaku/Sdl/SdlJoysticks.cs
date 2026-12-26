@@ -1,4 +1,5 @@
 using CPCRaku.Core.Input;
+using CPCRaku.Profiles;
 using SDL;
 
 namespace CPCRaku.Sdl;
@@ -8,6 +9,8 @@ namespace CPCRaku.Sdl;
 /// for directions, A (or X) for fire 2, B (or Y) for fire 1. On a plain
 /// joystick (one SDL has no gamepad mapping for), its stick or hat moves, its
 /// first button (or third) is fire 2 and its second (or fourth) fire 1.
+/// <c>settings.ini</c> can put the fire buttons elsewhere for a controller
+/// (see <see cref="SdlGamepads"/>).
 /// </summary>
 /// <remarks>
 /// A is fire 2 because that's where a one-button joystick's button is wired
@@ -33,10 +36,8 @@ internal static class SdlJoysticks
         if (y > StickThreshold || pads.Button(index, SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_DOWN)) state |= JoystickState.Down;
         if (x < -StickThreshold || pads.Button(index, SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_LEFT)) state |= JoystickState.Left;
         if (x > StickThreshold || pads.Button(index, SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_RIGHT)) state |= JoystickState.Right;
-        if (pads.Button(index, SDL_GamepadButton.SDL_GAMEPAD_BUTTON_SOUTH) || pads.Button(index, SDL_GamepadButton.SDL_GAMEPAD_BUTTON_WEST))
-            state |= JoystickState.Fire2;
-        if (pads.Button(index, SDL_GamepadButton.SDL_GAMEPAD_BUTTON_EAST) || pads.Button(index, SDL_GamepadButton.SDL_GAMEPAD_BUTTON_NORTH))
-            state |= JoystickState.Fire1;
+        if (pads.Pressed(index, ControllerButton.Fire2)) state |= JoystickState.Fire2;
+        if (pads.Pressed(index, ControllerButton.Fire1)) state |= JoystickState.Fire1;
         return state;
     }
 }

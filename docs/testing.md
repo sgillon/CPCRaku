@@ -46,6 +46,7 @@ Run `CPCRaku --help` to see all the options.
 | Gamepad A (or X) | Fire: the button most games read. |
 | Gamepad B (or Y) | The second fire button. |
 | A joystick (not a gamepad) | The stick moves, the first button fires, and the second is the second fire button. |
+| Buttons in the wrong place? | Move them in `settings.ini`: copy `settings.example.ini`, which explains how. `CPCRaku --sdl-test` shows the button numbers. |
 | F11 or Alt+Enter | Full screen. |
 | F7 | Scanlines on and off: every second row darkened, as on a monitor. |
 | F9 | Pause, and carry on. |

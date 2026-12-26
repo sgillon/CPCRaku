@@ -119,7 +119,15 @@ to move, A to fire, and B for the second fire button. (A is the CPC's
 most games read.) A joystick SDL doesn't know as a gamepad, such as a USB
 Competition Pro in its PC mode, works too: its stick moves, its first
 button fires, and its second is the second fire button. The log names each
-controller as it connects.
+controller as it connects, with its USB IDs.
+
+A controller's fire buttons (and Back and Start) can be moved in
+`settings.ini` next to CPCRaku, one `[Controller ...]` section for each
+controller, named by its USB IDs. Copy `settings.example.ini`, which
+explains how, to `settings.ini` and change it. `CPCRaku --sdl-test` shows
+each controller's IDs and the number of each button you press. A
+controller that connects as different devices at different times, as some
+joysticks do, can have a section for each.
 
 ## Building
 
