@@ -10,7 +10,7 @@ This is a list of all of the games tested so far with CPCRaku, as of
 | Blood Brothers | Gremlin Graphics | Tape | 1 | ANY | Yes | N/A | | |
 | Booty | Firebird | Tape | 1 | ANY | Yes | N/A | | |
 | Bruce Lee | US Gold | Disk | 1 | ANY | Yes | N/A | | |
-| California Games | US Gold | Disk | 2 | ? | Partly | ? | | Changes to disk 2 (press fire when it asks, then pick the event again), but the event doesn't start yet. |
+| California Games | US Gold | Disk | 2 | ? | Yes | ? | | Changes to disk 2 by itself when it asks for side B. Some copies of disk 2 are damaged (track 23, sector &B6): BMX crashes on them, in WinAPE too. Another copy plays every event. |
 | Cobra | Ocean | Tape | 1 | ANY | Yes | N/A | | |
 | Deflektor | Gremlin Graphics | Tape | 1 | ANY | Yes | N/A | | |
 | Elite | Firebird | Disk | 1 | ANY | Yes | Y | | |

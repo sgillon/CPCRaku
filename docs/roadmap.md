@@ -497,12 +497,17 @@ saving to tape.
   Games and California Games: see the progress note below and
   [file-layer.md](developer/file-layer.md). Pinball Dreams now changes
   disks by itself with it too.
-- **California Games: the event doesn't start after the disk change; to
-  investigate** (the user's testing, 2026-12-05). After the change it
-  loads tracks 23 down to 16 from disk 2, then the event never starts.
-  The next step is a trace of what it reads after track 16, and what its
-  protection checks, compared with the disk image, and a try in WinAPE
-  to rule out the image itself.
+- Done: **California Games: BMX doesn't start after the disk change**
+  (the user's testing, 2026-12-05; found 2026-12-26). Not CPCRaku's
+  fault: the disk image is damaged. Each event is 8 tracks read with READ
+  TRACK and unpacked to &2300 (BMX: disk 2, tracks 23 to 16). CPCRaku
+  loads them byte for byte, but in this copy of disk 2, track 23's sector
+  &B6 is wrong from about byte 226 and marks no error. BMX's code stops
+  partway through a routine there, graphics follow, and its first call
+  into them crashes. The user found that WinAPE does the same. Skating
+  and Flying Disk, also on disk 2, start. With another copy of the game,
+  BMX runs in CPCRaku (the user checked). Lesson: try a game in another
+  emulator before tracing it.
 - Done: **an icon** (the user's idea, 2026-12-04; the user's design,
   2026-12-25): unimportant, but it makes CPCRaku feel more real. The
   picture is `assets/icon_logo.jpg`, and `assets/build-icon.ps1` makes the
@@ -549,11 +554,12 @@ wrong disk brings a prompt, and the same check again after the player's
 press. A new standard rule, the read-again rule, puts in the other disk
 then (see [file-layer.md](developer/file-layer.md)). Summer Games checks
 again straight after the press. World Games and California Games go back
-to their menu, so the player picks the event again. California Games
-still doesn't start the event after the change: one to look at with
-Pinball Dreams. Winter Games already changed disks through its files,
-and Summer Games 2 now starts by itself (`SUMMER2.BIN` matches the
-image's name with the middle left out). Still to go: tape saving.
+to their menu, so the player picks the event again. California Games'
+BMX still didn't start after the change. That turned out to be a damaged
+disk image (2026-12-26, above). Winter Games already changed disks
+through its files, and Summer Games 2 now starts by itself
+(`SUMMER2.BIN` matches the image's name with the middle left out). Still
+to go: tape saving.
 
 ## v1.0.0: first public release
 

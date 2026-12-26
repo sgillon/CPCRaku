@@ -138,9 +138,12 @@ prompt, and after the player's press the same check comes again:
 
 - **Summer Games** checks again straight after the press, so the rule puts
   disk 2 in and the game carries on.
-- **World Games** and **California Games** go back to their menu after the
-  press. The check comes again when the player picks the event again, and
-  the rule puts the disk in then.
+- **World Games** goes back to its menu after the press. The check comes
+  again when the player picks the event again, and the rule puts the disk
+  in then.
+- **California Games** asks "USE SIDE B AGAIN?". Answered with Y, it
+  checks again straight away. Answered with fire, it goes back to its
+  menu, as World Games does.
 
 The track must differ, so a disk that would fail the check the same way
 is passed over, and the rule never puts in the save disk or moves on from
