@@ -42,6 +42,8 @@ This is a list of all of the games tested so far with CPCRaku, as of
 | Rolling Thunder | US Gold | Disk | 1 | ANY | Yes | N/A | | |
 | Shadow Dancer | US Gold | Disk | 1 | ANY | Yes | N/A | | |
 | The Shadows of Sergoth | Christophe Petit/Kukulcan | Disk | 2 | 6128 | Yes | Y | Shadows of Sergoth, The.ini | |
+| Silicon Dreams | Rainbird | Disk | 1 | ANY | Yes | Y | | Shorter (64k) and extended (128k) variants of all 3 games tested. |
+| Silicon Dreams | Rainbird | Tape | 6 | ANY | Yes | Y | | Shorter (64k) and extended (128k) variants of all 3 games tested. |
 | Summer Games | US Gold | Disk | 2 | ANY | Yes | N/A | | When it asks for disk 2, press fire: CPCRaku changes the disk. |
 | Summer Games 2 | US Gold | Disk | 2 | ? | Yes | ? | | |
 | Super Cauldron | Titus | Disk | 1 | ANY | Yes | N/A | | Runs on CPC464, but can use the extra memory on CPC6128 if present |
