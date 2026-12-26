@@ -143,9 +143,10 @@ To play games, use a Release build (`dotnet build -c Release`, then
 faster than a Debug build, which matters when a tape with its own loader
 plays at top speed: Elite's 11 minutes of tape take about 16 seconds.
 
-To make the release archives for Windows and Linux (self-contained, so
-nothing needs installing), run `tools\package.ps1`. They go in
-`artifacts\`. The Linux one is made in WSL, so the program keeps its
+To make the release archives for Windows and Linux, run
+`tools\package.ps1`. They go in `artifacts\`, two for each system: a small
+one that needs the .NET 10 runtime installed, and a `-standalone` one with
+the runtime inside, so nothing needs installing. The Linux one is made in WSL, so the program keeps its
 execute permission.
 
 The Z80 CPU is [Z80Core](https://github.com/sgillon/Z80Core), included as a

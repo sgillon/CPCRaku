@@ -5,8 +5,14 @@
 
 .DESCRIPTION
     Runs the tests, then publishes CPCRaku for win-x64 and linux-x64 as a
-    single self-contained program (the .NET runtime and SDL are inside it,
-    so nothing needs installing). Beside it go the ROMs, the game profiles,
+    single program, twice, as MZRaku's releases are:
+
+    - CPCRaku-<version>-<rid>: small (about 2 MB zipped). SDL is inside
+      the program, but the .NET 10 runtime must be installed.
+    - CPCRaku-<version>-<rid>-standalone: about 34 MB. The .NET runtime is
+      inside it too, so nothing needs installing.
+
+    Beside the program go the ROMs, the game profiles,
     the README, the licence, the example settings, the testers' guide, the
     list of games tested and the guide to making a game profile. Only
     files git tracks are copied, so nothing local slips in.
@@ -15,8 +21,8 @@
     keeps its execute permission; without WSL it gets a zip, and testers
     must chmod +x it.
 
-    Output: artifacts\CPCRaku-<version>-<rid>.zip / .tar.gz, where the
-    version comes from Directory.Build.props.
+    Output: artifacts\CPCRaku-<version>-<rid>[-standalone].zip / .tar.gz,
+    where the version comes from Directory.Build.props.
 
 .PARAMETER SkipTests
     Don't run the tests first.
@@ -48,17 +54,29 @@ if (-not $SkipTests) {
 $shipped = @(git ls-files roms profiles) + @('README.md', 'LICENSE', 'settings.example.ini')
 if ($LASTEXITCODE -ne 0) { throw "git ls-files failed." }
 
-foreach ($rid in @('win-x64', 'linux-x64')) {
-    $name = "CPCRaku-$version-$rid"
+$builds = foreach ($rid in @('win-x64', 'linux-x64')) {
+    @{ Rid = $rid; Standalone = $false; Name = "CPCRaku-$version-$rid" }
+    @{ Rid = $rid; Standalone = $true; Name = "CPCRaku-$version-$rid-standalone" }
+}
+
+foreach ($build in $builds) {
+    $rid = $build.Rid
+    $name = $build.Name
     $stage = Join-Path $artifacts $name
     Write-Host "Publishing $name..."
     # Emptied rather than deleted: an Explorer window open on it holds the folder.
     if (Test-Path $stage) { Get-ChildItem $stage -Force | Remove-Item -Recurse -Force }
 
-    Invoke-Checked "Publishing $rid" {
-        dotnet publish src\CPCRaku -c Release -r $rid --self-contained true -nologo -v q -o $stage `
-            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
-            -p:EnableCompressionInSingleFile=true -p:DebugType=embedded
+    # The standalone build carries the .NET runtime, compressed; the small
+    # one uses the runtime installed (compression needs a self-contained build).
+    $runtime = if ($build.Standalone) {
+        @('--self-contained', 'true', '-p:EnableCompressionInSingleFile=true')
+    } else {
+        @('--self-contained', 'false')
+    }
+    Invoke-Checked "Publishing $name" {
+        dotnet publish src\CPCRaku -c Release -r $rid @runtime -nologo -v q -o $stage `
+            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=embedded
     }
 
     # The build copies whatever is in roms and profiles; ship what git tracks.

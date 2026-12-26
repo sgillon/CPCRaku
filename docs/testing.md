@@ -11,6 +11,19 @@ load at once, and saving just works.
 
 ## Getting started
 
+Each release comes in two forms for each system:
+
+- `CPCRaku-<version>-win-x64.zip` (or `linux-x64.tar.gz`): small, about
+  2 MB. It needs the .NET 10 runtime: on Windows, ".NET Runtime 10" from
+  [Microsoft](https://dotnet.microsoft.com/download/dotnet/10.0) (if it's
+  missing, Windows offers the download when CPCRaku starts); on Linux, the
+  `dotnet-runtime-10.0` package.
+- `CPCRaku-<version>-win-x64-standalone.zip` (or
+  `linux-x64-standalone.tar.gz`): about 34 MB, with the .NET runtime
+  inside, so nothing needs installing.
+
+They work the same way.
+
 **Windows.** Unzip the folder anywhere you can write to, such as your
 Documents or Games folder (not Program Files: CPCRaku keeps its logs and
 saves beside itself). Then do one of these:
@@ -20,8 +33,8 @@ saves beside itself). Then do one of these:
 
 **Linux.** Unpack the archive with `tar xzf CPCRaku-*-linux-x64.tar.gz`,
 then run `./CPCRaku "Some Game.dsk"`. It needs a desktop (X11 or
-Wayland). Nothing else needs installing: the .NET runtime and SDL are
-inside the program.
+Wayland). SDL is inside the program, so beyond the .NET runtime (for the
+small form) nothing else needs installing.
 
 **LaunchBox.** Add CPCRaku as an emulator for the Amstrad CPC platform:
 

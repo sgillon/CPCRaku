@@ -599,7 +599,10 @@ tests. Checked by hand since: Football Manager saves through the
 firmware, and Elite and Footballer of the Year through their own copies of
 tape routines (all three load their saves at the next start).
 
-Packaged as 0.6.0-experimental (2026-12-26). Tests: 402.
+Packaged as 0.6.0-experimental (2026-12-26), in two forms for each
+system, as MZRaku is: a small one (about 2 MB zipped) that needs the .NET
+10 runtime installed, and a `-standalone` one (about 34 MB) with the
+runtime inside. Tests: 402.
 
 ## v1.0.0: first public release
 
