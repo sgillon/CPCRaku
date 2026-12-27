@@ -15,9 +15,10 @@ internal static unsafe class Program
     private const string Usage = """
         CPCRaku - an Amstrad CPC 6128 and 464 (with or without a DDI-1) emulator.
 
-        Early development: CPCRaku starts the software on a disk or tape by
-        itself, and loads its files instantly from any of its disks. Tapes
-        are new and still being worked on. See docs/roadmap.md.
+        Experimental: CPCRaku starts the software on a disk or tape by
+        itself, and loads its files instantly from any of its disks and
+        from tapes in the firmware's format. The games tried so far are
+        in GAMES.md, and the plan in docs/roadmap.md.
 
         Usage:
           CPCRaku <image.dsk|image.cdt|archive.zip|list.m3u>... [options]

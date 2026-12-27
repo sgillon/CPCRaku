@@ -13,7 +13,7 @@ to just work and take as much friction as possible out of playing your games:
 - When something can't work, CPCRaku says why.
 
 Authenticity, exact timing and matching the hardware for its own sake are
-not goals. Like its sibling [MZRaku](https://github.com/sgillon/MZRaku), it aims to be and easy way to load and play 
+not goals. Like its sibling [MZRaku](https://github.com/sgillon/MZRaku), it aims to be an easy way to load and play
 your games, especially from a front end such as LaunchBox:
 
 - Give it a disk or tape image (or a `.zip`, or an `.m3u` playlist of
@@ -26,19 +26,49 @@ your games, especially from a front end such as LaunchBox:
   protection) runs on a properly emulated disk controller and tape signal,
   with disks and tape sides changed automatically wherever possible.
 
+## Download
+
+The latest test release is on the
+[releases page](https://github.com/sgillon/CPCRaku/releases), for Windows
+and Linux, in two forms: a small one (about 2 MB) that needs the
+[.NET 10 runtime](https://dotnet.microsoft.com/download/dotnet/10.0)
+installed, and a `-standalone` one (about 34 MB) with the runtime inside,
+so nothing needs installing. Unpack it anywhere you can write to (not
+Program Files: CPCRaku keeps its saves and logs beside itself), and drag
+a game onto `CPCRaku.exe`, or set it up in LaunchBox.
+[docs/testing.md](docs/testing.md) (`TESTING.md` in the download) covers
+setting up, the controls, and reporting problems.
+
+## Games tested
+
+**[docs/games-tested.md](docs/games-tested.md) lists every game tried so
+far, and how well each works** (it's `GAMES.md` in the download). It
+covers disk and tape games, copy-protected disks, CP/M titles, games on
+several disks that change them by themselves, and games that save to disk
+or tape. Where a game needs something extra, such as `--model=464`, the
+note says so. Tried one that isn't there, or one that doesn't work? Please
+[report it](https://github.com/sgillon/CPCRaku/issues/new/choose).
+
 ## Status
 
-**Early development: CPCRaku starts the software on a disk or tape by
-itself, and loads its files instantly from any of its disks. Tapes are
-new.** Give it a `.dsk`, a `.cdt`, a `.zip` or an `.m3u` playlist, and it
-picks the program, types the command behind a black screen, and shows the
-game as it starts. Tapes in the firmware's format load instantly. Tapes
-with their own loaders play at top speed, showing their loading screens,
-and the next side goes in by itself when one ends. Saved games go in `saves\` 
-next to CPCRaku, whether the game saves files, writes to the disk itself, saves to tape, or (with 
-a game profile) asks for a save disk of its own. Gamepads and joysticks are the CPC's joysticks. 
-The plan is in [docs/roadmap.md](docs/roadmap.md), and the reasoning behind it in
+**Experimental test releases: CPCRaku is being widened to more and more
+games.** Give it a `.dsk`, a `.cdt`, a `.zip` or an `.m3u` playlist, and
+it picks the program, types the command behind a black screen, and shows
+the game as it starts. Files load instantly from any of a game's disks,
+and from tapes in the firmware's format. Copy-protected disks and CP/M
+titles run on the emulated disk controller. Tapes with their own loaders
+play at top speed, showing their loading screens, and the next side goes
+in by itself when one ends. Saved games go in `saves\` next to CPCRaku,
+whether the game saves files, writes to the disk itself, saves to tape,
+or (with a game profile) asks for a save disk of its own.
+
+Not done yet: tapes with their own fast loaders still take their real
+time (at top speed), keys can't be mapped, a few games need `--run=` or
+`--model=` to start, and the Plus range isn't emulated. The plan is in
+[docs/roadmap.md](docs/roadmap.md), and the reasoning behind it in
 [docs/feasibility-and-architecture.md](docs/feasibility-and-architecture.md).
+
+## Using it
 
 ```
 CPCRaku                    the CPC 6128 at the BASIC prompt
@@ -70,14 +100,7 @@ Pirates (1987)(Microprose Software)(Disk 2 of 2).dsk
 A `.zip` holding several disks loads them all, in name order, or in the
 order of an `.m3u` inside it.
 
-A few games change disks or save in their own way. **Game profiles**, in
-`profiles\` next to CPCRaku, describe them. Pirates' profile gives it a
-save disk and tells CPCRaku which disk each of its prompts asks for. Put
-your own profiles in `profiles\user\`, where they win over the ones that
-come with CPCRaku. Start from `profiles\_template.ini`, and use
-`CPCRaku --files game.dsk` to see the files a profile can match on.
-[docs/making-a-profile.md](docs/making-a-profile.md) walks through writing
-one.
+## Controls
 
 Keys are mapped by character: whatever a key types on the PC, it types on
 the CPC. The numeric keypad is the CPC's f0 to f9, Alt or End is COPY,
@@ -98,21 +121,6 @@ Page Down and Page Up are for a game that asks for another disk or side
 when CPCRaku hasn't changed it by itself. The disk light (or tape light)
 shows which is in.
 
-While a disk or tape is in use, a light in the top right corner says so,
-and which disk or tape is in ("Disk 2/3"). When something may not work, a
-notice along the bottom says why: a tape that has run out while the game
-is still loading, a save that failed, or a disk where CPCRaku couldn't tell
-which file to start. With `--verbose`, status lines in the top left also
-show each disk or tape going in, and each file loading and saving.
-
-Every run in a window is logged in `logs\` next to CPCRaku (the newest 10
-are kept), with the version, what CPCRaku chose to do and why, and any
-errors. Report problems with the
-[bug-report form](https://github.com/sgillon/CPCRaku/issues/new/choose),
-which asks for the log. Testers: see [docs/testing.md](docs/testing.md).
-The games tried so far, and what works in each, are in
-[docs/games-tested.md](docs/games-tested.md).
-
 The first two gamepads or joysticks are CPC joysticks 0 and 1: the d-pad or left stick
 to move, A to fire, and B for the second fire button. (A is the CPC's
 "fire 2", where a one-button joystick's button is wired, so it's the one
@@ -128,6 +136,42 @@ explains how, to `settings.ini` and change it. `CPCRaku --sdl-test` shows
 each controller's IDs and the number of each button you press. A
 controller that connects as different devices at different times, as some
 joysticks do, can have a section for each.
+
+## What you'll see
+
+While a disk or tape is in use, a light in the top right corner says so,
+and which disk or tape is in ("Disk 2/3"). When something may not work, a
+notice along the bottom says why: a tape that has run out while the game
+is still loading, a save that failed, or a disk where CPCRaku couldn't tell
+which file to start. With `--verbose`, status lines in the top left also
+show each disk or tape going in, and each file loading and saving.
+
+Every run in a window is logged in `logs\` next to CPCRaku (the newest 10
+are kept), with the version, what CPCRaku chose to do and why, and any
+errors. Report problems with the
+[bug-report form](https://github.com/sgillon/CPCRaku/issues/new/choose),
+which asks for the log. Testers: see [docs/testing.md](docs/testing.md).
+
+## Game profiles
+
+Most games need nothing but CPCRaku. When one doesn't start or change
+disks as it should, try these in turn:
+
+1. **Report it.** A fix to CPCRaku's own rules helps every game like it,
+   whichever version you have.
+2. **A command-line option**, such as `--run=FILE` or `--model=464`. A
+   playlist keeps the option with the game (`#CPCRAKU:run=FILE`).
+3. **A game profile**, for a game that changes disks or saves in a way of
+   its own.
+
+Profiles, in `profiles\` next to CPCRaku, describe those games. Pirates'
+profile gives it a save disk and tells CPCRaku which disk each of its
+prompts asks for. Put your own profiles in `profiles\user\`, where they
+win over the ones that come with CPCRaku. Start from
+`profiles\_template.ini`, and use `CPCRaku --files game.dsk` to see the
+files a profile can match on.
+[docs/making-a-profile.md](docs/making-a-profile.md) walks through writing
+one.
 
 ## Building
 
@@ -146,8 +190,8 @@ plays at top speed: Elite's 11 minutes of tape take about 16 seconds.
 To make the release archives for Windows and Linux, run
 `tools\package.ps1`. They go in `artifacts\`, two for each system: a small
 one that needs the .NET 10 runtime installed, and a `-standalone` one with
-the runtime inside, so nothing needs installing. The Linux one is made in WSL, so the program keeps its
-execute permission.
+the runtime inside, so nothing needs installing. The Linux ones are made
+in WSL, so the program keeps its execute permission.
 
 The Z80 CPU is [Z80Core](https://github.com/sgillon/Z80Core), included as a
 git submodule. If you cloned without `--recurse-submodules`, run
