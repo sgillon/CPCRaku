@@ -20,6 +20,22 @@ Signs that it does:
 If the game simply doesn't start, or crashes, a profile probably won't
 help: report it instead (see the testers' guide, TESTING.md).
 
+## Which to try first
+
+A profile is the last thing to reach for, not the first:
+
+1. **CPCRaku's own rules.** Most games need nothing. When one doesn't
+   work by itself, report it: a rule that fixes it may fix other games
+   too, for everyone, whichever version they have.
+2. **A command-line option.** If CPCRaku starts the wrong file, or the
+   game needs a 464, `--run=FILE` or `--model=464` may be all it takes.
+   To keep the option with the game, put it in a playlist: an `.m3u` file
+   beside the images, listing them, with a line such as
+   `#CPCRAKU:run=GEOFF`. Say in your report which option worked: games
+   that need the same one show where a rule could do it instead.
+3. **A profile**, for what no option can do: a game that changes disks or
+   saves in a way of its own.
+
 ## 1. See what the game does
 
 Run the game with `--log-files` (and `--verbose`, to see it on the
@@ -56,6 +72,13 @@ Pick two or three files that only this game is likely to have: the
 loader, the main program, a data file. Avoid names many games use, such
 as `DISC.BAS` on its own.
 
+Leave the checksums out unless you need them. Other versions of a game
+(another release, a budget re-release, a different dump) almost always
+have the same files, though their checksums differ. Without checksums,
+the profile works for all of them. Add a checksum only when two versions
+need different settings, or when the names alone could match another
+game.
+
 ## 3. Write the profile
 
 Copy `profiles/_template.ini` into `profiles/user/`, and name it after the
@@ -67,9 +90,9 @@ Delete the sections you don't need. A profile has up to five:
 name = Some Game
 
 [Match]
-; Files that must be on the disks. With a checksum, only that version
-; matches; without one, any version does.
-GAME.BIN = 0B77E2C1
+; Files that must be on the disks. Without a checksum, any version of the
+; file matches (usually what's wanted); with one, only that version does.
+GAME.BIN
 LEVELS.DAT
 
 [Saving]
@@ -126,7 +149,9 @@ SIDE 2 = 2
 ```
 
 `profiles/Pawn, The.ini`: The Pawn draws its own "insert side 2" prompt,
-so `[Prompts]` can't see it.
+so `[Prompts]` can't see it. Its files have checksums, which tie the
+profile to the one version it was tried with: that's allowed, but the
+names alone are usually enough.
 
 ```ini
 [Game]
