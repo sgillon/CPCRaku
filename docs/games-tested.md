@@ -5,7 +5,7 @@ This is a list of all of the games tested so far with CPCRaku, as of
 
 | Game | Publisher | Format | Sides¹ | Model² | Works?³ | Saves?⁴ | Profile⁵ | Note |
 |---|---|---|---|---|---|---|---|---|
-| 180 | Mastertronic | Disc | 1 | ANY | Yes | N/A | | |
+| 180 | Mastertronic | Disk | 1 | ANY | Yes | N/A | | |
 | A.P.B. | Domark | Disk | 1 | ANY | Yes | N/A | | |
 | A.P.B. | Domark | Tape | 2 | ANY | Yes | N/A | | |
 | Alien 8 | Ultimate | Disk | 1 | ANY | Yes | N/A | | |
