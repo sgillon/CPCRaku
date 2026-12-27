@@ -618,6 +618,47 @@ runtime inside. Tests: 402.
   documented Z80 times, and the CPC times match the CRTC Compendium's
   table. See [system-overview.md](developer/system-overview.md).
 
+## v0.7: save states
+
+The user's idea (2026-12-27): save the whole machine and carry on later,
+so any game can be saved, whether or not it saves itself. The F8 dump
+already records most of the machine, but only enough to look at; a save
+state must hold everything, exactly, so the game carries on as if it had
+never stopped.
+
+- **One quick slot per game** (decided 2026-12-27). F5 saves, F6 loads.
+  States go in `saves\<game>\states\`, with a status line for each
+  save and load. More slots, perhaps with an on-screen selector, can come
+  later. Each state keeps a screenshot, for that selector.
+- **Carry on where you left off** (decided 2026-12-27). Quitting saves
+  the game's state by itself, apart from the quick slot. Starting the same
+  game again offers to carry on from it, or start afresh. How it asks, and
+  whether a playlist or option can make it carry on without asking, to
+  decide when it's built.
+- **What a state holds:** the CPU (with its interrupt state, and whether
+  it's just after `EI` or in `HALT`), all the RAM, the memory and ROM
+  selection, the gate array (inks, mode, interrupt counter), the CRTC's
+  registers and its place in the frame, the PPI, the AY's registers and
+  counters, the disk controller and drives, the tape and its position,
+  and CPCRaku's own state: which disk and tape side are in, the file
+  layer's open files, the tape traps' place in a read, and the disk-change
+  rules' progress. Disks the game has written to go in the state too, so
+  loading puts them back as they were.
+- **Its own format**, versioned, so a state from an older CPCRaku is
+  refused with a notice rather than loaded wrongly. Writing the standard
+  `.sna` format too, for other emulators and bug reports, is optional.
+- **Tests:** run a game, save, run 100 frames; load, run the same 100
+  frames: the pictures and the sound must be the same. A part of the
+  machine left out of the state shows up as a difference.
+- **A first step:** reloading F8 dumps, for debugging (done by hand for
+  issues #1 and #2).
+- A gamepad button combination for saving and loading comes with the
+  controls work.
+
+**Done when** a game with no save of its own (one from the sample set)
+can be saved with F5 and loaded with F6, and carried on after quitting
+and starting it again, in a window, with the round-trip tests passing.
+
 ## v1.0.0: first public release
 
 - The whole sample library passes.
@@ -639,5 +680,4 @@ runtime inside. Tests: 402.
 - Per-game shims: custom-loader acceleration (Speedlock first: three
   samples already), swap hints, key profiles.
 - CRTC type selection, and demo-level video accuracy.
-- Snapshots.
 - The 664 and the Plus range.
