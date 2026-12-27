@@ -143,7 +143,12 @@ prompt, and after the player's press the same check comes again:
   in then.
 - **California Games** asks "USE SIDE B AGAIN?". Answered with Y, it
   checks again straight away. Answered with fire, it goes back to its
-  menu, as World Games does.
+  menu, as World Games does. Its events are loaded with READ TRACK, 8
+  tracks each, and unpacked to &2300 (BMX: disk 2, tracks 23 to 16). In
+  some copies of disk 2, track 23's sector &B6 is wrong from about byte
+  226 and marks no error, so BMX's code stops partway through a routine
+  and its first call into what follows crashes. WinAPE does the same: a
+  damaged image, not something to fix (found 2026-12-26).
 
 The track must differ, so a disk that would fail the check the same way
 is passed over, and the rule never puts in the save disk or moves on from
