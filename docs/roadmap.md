@@ -604,6 +604,20 @@ system, as MZRaku is: a small one (about 2 MB zipped) that needs the .NET
 10 runtime installed, and a `-standalone` one (about 34 MB) with the
 runtime inside. Tests: 402.
 
+## v0.6.1: what testing 0.6.0 finds
+
+- Done: **Barry McGuigan's Boxing: the boxers' heads flickered**
+  ([issue #2](https://github.com/sgillon/CPCRaku/issues/2), the user's
+  testing, 2026-12-27). The game waits for the frame flyback, then about
+  10 ms later erases its boxers, just behind the beam, and redraws them
+  after the beam has passed. CPCRaku ran it too fast, so the erase got
+  ahead of the beam and the top of each head showed the crowd. The cause
+  was in Z80Core: `LD r,(HL)` and `LD (HL),r` took 4 T-states instead of
+  7 (1 µs instead of 2 on a CPC), and most IX and IY instructions were
+  charged their prefix twice. All 1,000-odd opcodes now match the
+  documented Z80 times, and the CPC times match the CRTC Compendium's
+  table. See [system-overview.md](developer/system-overview.md).
+
 ## v1.0.0: first public release
 
 - The whole sample library passes.

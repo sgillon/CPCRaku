@@ -229,6 +229,15 @@ with keyboard keys, so a second joystick also "presses" those keys. Joystick
   Z80Core used to skip one more byte, which broke The Lords of Midnight's
   loader and upset Rolling Thunder's palette. It's fixed in the submodule,
   and `CpuTests` checks it.
+- `CpcTiming` works from the T-states Z80Core reports, so they must be
+  right. Until 2026-12-27, Z80Core gave `LD r,(HL)` and `LD (HL),r` 4
+  T-states instead of 7, so 1 µs instead of 2, and charged the DD/FD
+  prefix twice on most IX and IY instructions (`LD r,(IX+d)` came to 6 µs,
+  not 5). Barry McGuigan's Boxing (issue #2), which redraws its boxers just
+  behind the beam, ran ahead of it and its boxers' heads flickered. Fixed
+  in the submodule; `TimingTests` runs each kind of instruction on the
+  emulated CPU and checks its time against the CRTC Compendium's table
+  (chapter 26, measured on real CPCs).
 
 ## Disk
 

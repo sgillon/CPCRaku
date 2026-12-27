@@ -5,17 +5,32 @@ This is a list of all of the games tested so far with CPCRaku, as of
 
 | Game | Publisher | Format | Sides¹ | Model² | Works?³ | Saves?⁴ | Profile⁵ | Note |
 |---|---|---|---|---|---|---|---|---|
+| 180 | Mastertronic | Disc | 1 | ANY | Yes | N/A | | |
+| A.P.B. | Domark | Disk | 1 | ANY | Yes | N/A | | |
 | A.P.B. | Domark | Tape | 2 | ANY | Yes | N/A | | |
+| Alien 8 | Ultimate | Disk | 1 | ANY | Yes | N/A | | |
+| The Archers | Mosaic Publishing | Disk | 1 | ANY | Yes | N/A | | |
 | Arkanoid | Imagine | Disk | 1 | ANY | Yes | N/A | | |
+| ATV Simulator | Code Masters | Disk | 1 | ANY | Yes | N/A | | |
+| Barbarian | Palace Software | Disk | 1 | ANY | Yes | N/A | | |
+| Barry McGuigan World Championship Boxing | Activision | Disk | 1 | ANY | Yes | N/A | | The boxers' heads flickered in 0.6.0 ([issue #2](https://github.com/sgillon/CPCRaku/issues/2)): fixed after it. |
 | Batman | Ocean | Tape | 1 | ANY | Yes | N/A | | |
+| Batman | Ocean | Disk | 1 | ANY | Yes | N/A | | |
+| Batman: The Caped Crusader | Ocean | Disk | 1 | ANY | Yes | N/A | | |
+| Battle Beyond the Stars | Solar Software | Disk | 1 | ANY | Yes | N/A | | |
+| The Big Sleaze | Piranha | Disk | 1 | ANY | Yes | Y | | |
 | Blood Brothers | Gremlin Graphics | Tape | 1 | ANY | Yes | N/A | | |
 | Booty | Firebird | Tape | 1 | ANY | Yes | N/A | | |
 | Bruce Lee | US Gold | Disk | 1 | ANY | Yes | N/A | | |
 | California Games | US Gold | Disk | 2 | ? | Yes | ? | | Some copies of disk 2 are damaged, and BMX crashes on them (in other emulators too). If it does, try another copy. |
 | Cobra | Ocean | Tape | 1 | ANY | Yes | N/A | | |
 | Deflektor | Gremlin Graphics | Tape | 1 | ANY | Yes | N/A | | |
+| Donkey Kong | Ocean | Disk | 1 | ANY | Yes | N/A | | |
+| Driller | Incentive | Disk | 1 | ANY | Yes | N/A | | |
+| Druid | Firebird | Disk | 1 | ANY | Yes | N/A | | |
 | Elite | Firebird | Disk | 1 | ANY | Yes | Y | | |
 | Elite | Firebird | Tape | 1 | ANY | Yes | Y | | |
+| Enduro Racer | Activision | Disk | 1 | ANY | Yes | N/A | | |
 | Firelord | Hewson Consultants | Disk | 1 | ANY | Yes* | N/A | | *The [cr Mickey] version goes to a blank screen after loading. Use the original release. |
 | Football Manager | Addictive Games | Disk | 1 | ANY | Yes | Y | | |
 | Football Manager | Addictive Games | Tape | 1 | ANY | Yes | Y | | |
