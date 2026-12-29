@@ -655,9 +655,40 @@ never stopped.
 - A gamepad button combination for saving and loading comes with the
   controls work.
 
+### Test programs as a regression suite
+
+Added to v0.7 by the user (2026-12-29). Kevin Thacker's Acid Tests (the
+usual yardstick for CPC emulators) and Patrik Rak's z80test run in CPCRaku
+as they are, headless. The automatic tests print each result (`name-PASS`,
+`got 7E expected 00 - FAIL`) through the firmware's TXT OUTPUT (&BB5A),
+and wait for a key at the start and every 25 lines.
+
+- **A harness** in the test project: load the disk, start the program,
+  trap &BB5A to read the results as text, answer the key waits, and stop
+  at "Done".
+- **Patrik Rak's z80test** (MIT licence) goes in the repo with its
+  licence and runs on CI: every instruction's results against a real Z80
+  (z80doc ran 6 minutes of CPC time in 8 seconds).
+- **The Acid Tests** stay local in `_example-software` and are run
+  unmodified (their licence allows passing them on only unchanged); the
+  tests skip when they are absent, as the game tests do. Sets worth
+  running: z80tests cpu and inout, cpc/cpctest, psg, ppi, crtc crtctest
+  and crtcstatus, and some of disc fdc_*. Not relevant: Plus, Aleste,
+  KC Compact, add-on devices, cartridges, snapshots.
+- **A list of known fails**, each marked "won't emulate" or "to look
+  at" (the PPI's mode 2 fails already; CPC software doesn't use it). A
+  run fails only when a test that passed starts failing. Today's fails
+  sorted in a developer doc.
+- **Save states checked with them:** save in the middle of a test run,
+  load, and the results must be the same.
+- The visual tests (most of crtc_r*, keyboard, colours) could become
+  reference screenshots once checked by eye against WinAPE: optional.
+
 **Done when** a game with no save of its own (one from the sample set)
 can be saved with F5 and loaded with F6, and carried on after quitting
-and starting it again, in a window, with the round-trip tests passing.
+and starting it again, in a window, with the round-trip tests passing;
+and the test-program harness runs z80test on CI and the Acid sets locally
+against the known-fails list.
 
 ## v1.0.0: first public release
 
