@@ -62,6 +62,10 @@ in by itself when one ends. Saved games go in `saves\` next to CPCRaku,
 whether the game saves files, writes to the disk itself, saves to tape,
 or (with a game profile) asks for a save disk of its own.
 
+The emulation is checked against demos as well as games: Batman Group's
+*Batman Forever* (2011), one of the most demanding productions for the
+CPC's hardware, runs correctly.
+
 Not done yet: tapes with their own fast loaders still take their real
 time (at top speed), keys can't be mapped, a few games need `--run=` or
 `--model=` to start, and the Plus range isn't emulated. The plan is in

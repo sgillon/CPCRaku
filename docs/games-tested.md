@@ -20,6 +20,8 @@ This is a list of all of the games tested so far with CPCRaku, as of
 | Battle Beyond the Stars | Solar Software | Disk | 1 | ANY | Yes | N/A | | |
 | The Big Sleaze | Piranha | Disk | 1 | ANY | Yes | Y | | |
 | Blood Brothers | Gremlin Graphics | Tape | 1 | ANY | Yes | N/A | | |
+| BMX Simulator | Code Masters | Disk | 1 | ANY | Yes | N/A | | |
+| Bobsleigh | Digital Integration | Disk | 1 | ANY | Yes | N/A | | Start with '--run=bob' |
 | Booty | Firebird | Tape | 1 | ANY | Yes | N/A | | |
 | Bruce Lee | US Gold | Disk | 1 | ANY | Yes | N/A | | |
 | California Games | US Gold | Disk | 2 | ? | Yes | ? | | Some copies of disk 2 are damaged, and BMX crashes on them (in other emulators too). If it does, try another copy. |
@@ -41,6 +43,7 @@ This is a list of all of the games tested so far with CPCRaku, as of
 | Gauntlet | US Gold | Tape | 2 | ANY | Yes | N/A | | |
 | Geoff Capes Strongman | Martech | Disk | 1 | ANY | Yes | N/A | | Start it with `--run=geoff`. |
 | Ghostbusters | Activision | Disk | 1 | ANY | Yes | N/A | | |
+| Ghosts and Goblins | Elite | Disk | 1 | ANY | Yes | N/A | | |
 | Head Over Heels | Ocean | Tape | 1 | ANY | Yes | N/A | | |
 | The Hitchhiker's Guide to the Galaxy | Infocom | Disk | 1 | ANY | Yes | Y | | |
 | Ikari Warriors | Elite | Disk | 1 | ANY | Yes | N/A | | |
@@ -48,9 +51,11 @@ This is a list of all of the games tested so far with CPCRaku, as of
 | Killed Until Dead | US Gold | Disk | 2 | ANY | Yes | ? | | |
 | Konami's Ping Pong | Imagine | Disk | 1 | ANY | Yes | N/A | | |
 | Laser Squad | Blade Software | Disk | 1 | ANY | Yes | Y | | |
-| Laser Squad | Blade Software | Tape | 2 | ANY | Yes | ? | | |
+| Laser Squad | Blade Software | Tape | 2 | ANY | Yes | N | | Saves made on tape can't be kept. The disk version saves. |
 | The Lords of Midnight | Beyond Software | Disk | 1 | ANY | Yes | Y | | Yes is G and no is J. Game numbers have two digits (00 to 19). |
 | Mission Genocide | Rotovision | Disk | 1 | ANY | Starts | N/A | | |
+| Paperboy | Elite | Disk | 1 | ANY | Yes | N/A | | |
+| Park Patrol | Firebird | Disk | 1 | ANY | Yes | N/A | | |
 | The Pawn | Rainbird | Disk | 2 | ANY | Yes | Y | Pawn, The.ini | |
 | Pinball Dreams | BG Games | Disk | 2 | 6128 | Yes | N/A | | |
 | Pirates! | Microprose | Disk | 2 | 6128 | Yes | Y | Pirates.ini | |
@@ -64,6 +69,8 @@ This is a list of all of the games tested so far with CPCRaku, as of
 | Silicon Dreams | Rainbird | Disk | 1 | ANY | Yes | Y | | Shorter (64k) and extended (128k) variants of all 3 games tested. |
 | Silicon Dreams | Rainbird | Tape | 6 | ANY | Yes | Y | | Shorter (64k) and extended (128k) variants of all 3 games tested. |
 | Soccer Boss | Alternative Software | Disk | 1 | ANY | Yes | Y | | |
+| Software Star | Addictive Games | Tape | 1 | ANY | Yes | Y | | |
+| Spy Hunter | US Gold | Disk | 1 | ANY | Yes | N/A | | |
 | Summer Games | US Gold | Disk | 2 | ANY | Yes | N/A | | When it asks for disk 2, press fire: CPCRaku changes the disk. |
 | Summer Games 2 | US Gold | Disk | 2 | ? | Yes | ? | | |
 | Super Cauldron | Titus | Disk | 1 | ANY | Yes | N/A | | Runs on a 464, but uses a 6128's extra memory if it's there. |
