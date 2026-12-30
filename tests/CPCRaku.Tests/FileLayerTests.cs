@@ -576,6 +576,35 @@ public class AmsdosTrapsTests
         Assert.Equal(0x1234, cpu.PC);
     }
 
+    /// <summary>
+    /// Countdown to Doom reads its headerless data file a character at a time,
+    /// carrying on past soft ends of file (&amp;1A) until the hard end. Without
+    /// that it read &amp;1A for ever, over the firmware.
+    /// </summary>
+    [Fact]
+    public void Reading_carries_on_past_a_soft_end_of_file_as_AMSDOS_does()
+    {
+        var machine = Boot(new FileStore([DiskBuilder.AmsdosData(("DYN", [1, 0x1A, 2, .. DiskBuilder.Filled(125, 3)]))]));
+        var cpu = machine.Cpu;
+        CallOpen(machine, AmsdosTraps.InOpen, "DYN", 0x5000);
+
+        (byte A, bool Carry) ReadChar()
+        {
+            cpu.SP -= 2;
+            machine.Memory.Write(cpu.SP, 0x34);
+            machine.Memory.Write((ushort)(cpu.SP + 1), 0x12);
+            cpu.PC = AmsdosTraps.InChar;
+            Assert.True(machine.Files!.TryHandle());
+            return (cpu.A, (cpu.F & Z80Core.Z80Cpu.FLAG_C) != 0);
+        }
+
+        Assert.Equal((1, true), ReadChar());
+        Assert.Equal((AmsdosTraps.ErrorSoftEndOfFile, false), ReadChar());
+        Assert.Equal((2, true), ReadChar());
+        for (int i = 0; i < 125; i++) Assert.Equal((3, true), ReadChar());
+        Assert.Equal((AmsdosTraps.ErrorHardEndOfFile, false), ReadChar());   // the end of its one record
+    }
+
     [Fact]
     public void Opening_a_file_leaves_the_buffer_alone_and_puts_the_header_where_AMSDOS_does()
     {

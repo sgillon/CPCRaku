@@ -617,6 +617,14 @@ runtime inside. Tests: 402.
   charged their prefix twice. All 1,000-odd opcodes now match the
   documented Z80 times, and the CPC times match the CRTC Compendium's
   table. See [system-overview.md](developer/system-overview.md).
+- Done: **Countdown to Doom crashed after its introduction** (the user's
+  testing, 2026-12-30). It reads its headerless COUNTDWN.DYN with
+  CAS IN CHAR, carrying on past soft ends of file (&1A) to the hard end,
+  as AMSDOS allows. CPCRaku's file layer didn't move past the &1A, so the
+  game read &1A for ever, over the firmware's memory. The crashed game
+  then ran into CAS WRITE again and again, and each call was kept as a
+  tape save. Held in reserve (the user's decision): ignoring CAS WRITE
+  with no file open for writing, if more games crash into it.
 
 ## v0.7: save states
 

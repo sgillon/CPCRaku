@@ -298,9 +298,11 @@ public sealed class AmsdosTraps
         if (stream.State == InState.Direct) return Fail(cpu, ErrorNotOpenAsExpected);
         stream.State = InState.Char;
         if (stream.Position >= stream.Data.Length) return Fail(cpu, ErrorHardEndOfFile);
-        byte value = stream.Data[stream.Position];
+        byte value = stream.Data[stream.Position++];
+        // As AMSDOS does, the &1A is read: software that carries on past a
+        // soft end of file gets the bytes after it (Countdown to Doom reads
+        // its headerless COUNTDWN.DYN this way, until the hard end).
         if (stream.Ascii && value == 0x1A) return Fail(cpu, ErrorSoftEndOfFile);
-        stream.Position++;
         cpu.A = value;
         cpu.F = Success;
         return true;

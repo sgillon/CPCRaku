@@ -22,10 +22,19 @@ This is a list of all of the games tested so far with CPCRaku, as of
 | Blood Brothers | Gremlin Graphics | Tape | 1 | ANY | Yes | N/A | | |
 | BMX Simulator | Code Masters | Disk | 1 | ANY | Yes | N/A | | |
 | Bobsleigh | Digital Integration | Disk | 1 | ANY | Yes | N/A | | Start with '--run=bob' |
+| Bomb Jack | Elite | Disk | 1 | ANY | Yes | N/A | | |
 | Booty | Firebird | Tape | 1 | ANY | Yes | N/A | | |
 | Bruce Lee | US Gold | Disk | 1 | ANY | Yes | N/A | | |
+| Buggy Boy | Elite | Disk | 1 | ANY | Yes | N/A | | |
 | California Games | US Gold | Disk | 2 | ? | Yes | ? | | Some copies of disk 2 are damaged, and BMX crashes on them (in other emulators too). If it does, try another copy. |
+| Chase H.Q. | Ocean | Disk | 1 | ANY | Yes | N/A | | |
+| Chuckie Egg | A&F Software | Disk | 1 | ANY | Yes | N/A | | |
 | Cobra | Ocean | Tape | 1 | ANY | Yes | N/A | | |
+| The Colour of Magic | Piranha | Disk | 1 | ANY | Yes | Y | | |
+| Commando | Elite | Disk | 1 | ANY | Yes | N/A | | |
+| Continental Circus | Virgin | Disk | 1 | ANY | Yes | N/A | | |
+| Countdown to Doom | Topologika | Disk | 1 | ANY | Yes | ? | | Crashed after its introduction in 0.6.0: fixed after it. |
+| Country Cottages | Sterling Software | Disk | 1 | ANY | Yes | N/A | | |
 | Deflektor | Gremlin Graphics | Tape | 1 | ANY | Yes | N/A | | |
 | Donkey Kong | Ocean | Disk | 1 | ANY | Yes | N/A | | |
 | Driller | Incentive | Disk | 1 | ANY | Yes | N/A | | |
