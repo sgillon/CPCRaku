@@ -692,7 +692,31 @@ and wait for a key at the start and every 25 lines.
 - The visual tests (most of crtc_r*, keyboard, colours) could become
   reference screenshots once checked by eye against WinAPE: optional.
 
-**Done when** a game with no save of its own (one from the sample set)
+### `--real-drives`: a fallback for games the shortcuts trouble
+
+Added to v0.7 by the user (2026-12-30), after Countdown to Doom: running
+it with the real AMSDOS and the emulated disk controller showed the fault
+was in CPCRaku's file layer. Today's `--traps=off` does this, but isn't
+yet a fallback a player can rely on.
+
+- **Named `--real-drives`** (the user's choice), with `--traps=off` kept
+  as another name for it. The help text and docs say what it means:
+  files load through the emulated disk drive and the tape signal, as on
+  a real CPC; slower, and without the automatic disk changes.
+- **Disks changed by hand:** Page Down and Page Up put the next or
+  previous disk straight into the emulated drive A, as a player would.
+  Today they go through the file layer, so they do nothing with it off.
+- **In a playlist:** `#CPCRAKU:real-drives`, so a LaunchBox entry can
+  fall back for one game (an option before a profile).
+- **Documented:** README and testing.md, as a step to try when a game
+  fails (and to mention in a bug report); the log says when it's on.
+  Tape saves are lost with it (nothing records the tape signal); disk
+  saves are kept as usual.
+
+**Done when** a game can be run from a playlist with `real-drives`
+(checked with Countdown to Doom's 0.6.0 fault put back), a two-disk game
+can be changed by hand with it on, and the docs describe it; and when a
+game with no save of its own (one from the sample set)
 can be saved with F5 and loaded with F6, and carried on after quitting
 and starting it again, in a window, with the round-trip tests passing;
 and the test-program harness runs z80test on CI and the Acid sets locally
