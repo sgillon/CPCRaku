@@ -3,9 +3,9 @@
 This is a list of all of the games tested so far with CPCRaku, as of
 0.6.0-experimental. 
 
-Currently 83 titles have been tested: 
-- 73 work seamlessly
-- 8 need a profile or a particular step to run correctly (see the
+Currently 92 titles have been tested:
+- 81 work seamlessly
+- 9 need a profile or a particular step to run correctly (see the
 Profile and Note columns)
 - 2 start but haven't been played far enough to be
 sure
@@ -63,14 +63,22 @@ sure
 | Ghosts and Goblins | Elite | Y | ? | ? | Any | N/A | | |
 | Graham Gooch's Test Cricket | Audiogenic | Y | ? | ? | Any | N/A | | |
 | Green Beret | Imagine | Y | ? | ? | Any | N/A | | |
-| Head Over Heels | Ocean | ? | Y | ? | Any | N/A | | |
-| The Hitchhiker's Guide to the Galaxy | Infocom | Y | ? | ? | Any | Y | | |
+| Gryzor | Ocean | Y | ? | ? | Any | N/A | | |
+| Gunfright | Ultimate | Y | ? | ? | Any | N/A | | |
+| Head Over Heels | Ocean | Y | Y | ? | Any | N/A | | |
+| Heartland | Odin | Y | ? | ? | Any | N/A | | |
+| Heavy on the Magick | Gargoyle | Y | ? | ? | Any | Y | | |
+| The Hitchhiker's Guide to the Galaxy | Infocom | Y | N/A | ? | Any | Y | | |
 | Ikari Warriors | Elite | Y | ? | ? | Any | N/A | | |
 | Karnov | Electric Dreams | ? | Y | ? | Any | N/A | | |
 | Killed Until Dead | US Gold | Y | ? | ? | Any | ? | | |
 | Konami's Ping Pong | Imagine | Y | ? | ? | Any | N/A | | |
 | Laser Squad | Blade Software | Y | Y | ? | Any | Disk: Y, tape: N | | Saves made with the tape version can't be kept: use the disk version. |
+| Leather Goddesses of Phobos | Infocom | Y | N/A | ? | Any | Y | | |
+| Light Force | FTL | Y | ? | ? | Any | N/A | | |
 | The Lords of Midnight | Beyond Software | Y | ? | ? | Any | Y | | Yes is G and no is J. Game numbers have two digits (00 to 19). |
+| Macrocosmica | Amsoft | Y | ? | ? | Any | N/A | | |
+| Match Day | Ocean | Y | ? | ? | Any | N/A | | |
 | Mission Genocide | Rotovision | Starts | ? | ? | Any | N/A | | |
 | Paperboy | Elite | Y | ? | ? | Any | N/A | | |
 | Park Patrol | Firebird | Y | ? | ? | Any | N/A | | |
@@ -96,7 +104,8 @@ sure
 | Winter Games | US Gold | Y | ? | ? | ? | ? | | |
 | World Championship Boxing Manager | Goliath Games | Y | ? | ? | Any | Y | | |
 | World Games | US Gold | Y | ? | ? | ? | ? | | When it asks for disk 2, press fire, then pick the event again: CPCRaku changes the disk then. |
-| Yes, Prime Minister | Mosaic Publishing | Y | ? | ? | Any | N/A | | |
+| Yes, Prime Minister | Mosaic Publishing | Y | N/A | ? | Any | N/A | | |
+| Yie Ar Kung Fu | Imagine | Y | ? | ? | Any | N/A | | Start the disk version with `--run=kungfu` on the command line. |
 
 ¹ Y: works. Starts: reaches its title screen, but hasn't been played yet.
 Partly: see the note. N: doesn't work yet. ?: not tested yet. N/A: the game
