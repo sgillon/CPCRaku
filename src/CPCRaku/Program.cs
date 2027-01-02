@@ -60,6 +60,12 @@ internal static unsafe class Program
                                 the one that matches the disks.
           --state=FILE          Carry on from a save state (the machine.state
                                 in an F8 dump), given the same disks or tapes.
+          --resume[=ask|auto|off]
+                                Quitting saves the game as it is, and the next
+                                start offers to carry on from there (--resume
+                                or ask), or carries on without asking (auto).
+                                Off by default: settings.ini can turn it on
+                                for every game.
           --display=N           Window scale, 1 to 3 (default 1).
           --scanlines[=off]     Darken every second row of the picture, as
                                 the gaps between a monitor's lines would
@@ -73,7 +79,8 @@ internal static unsafe class Program
 
         A playlist (.m3u) lists images one per line, relative to it. Lines
         starting #CPCRAKU: give settings, such as #CPCRAKU:run=PIRATES.BIN,
-        #CPCRAKU:model=6128 or #CPCRAKU:scanlines; the command line wins.
+        #CPCRAKU:model=6128, #CPCRAKU:scanlines or #CPCRAKU:resume; the
+        command line wins.
         Files the software saves go in the saves folder next to CPCRaku, in a
         folder named after the image or playlist. A disk the software writes
         sectors to is kept there too (in "disks") and used instead of the
@@ -84,8 +91,9 @@ internal static unsafe class Program
         where they win over the ones that come with CPCRaku; start from
         profiles\_template.ini.
 
-        settings.ini, next to CPCRaku, can set each controller's fire buttons;
-        start from settings.example.ini. --sdl-test shows the button numbers.
+        settings.ini, next to CPCRaku, can set each controller's fire buttons,
+        and turn --resume on for every game; start from settings.example.ini.
+        --sdl-test shows the button numbers.
 
         Each run in a window is logged in the logs folder next to CPCRaku
         (the newest 10 are kept): send the log with a bug report.
@@ -94,7 +102,9 @@ internal static unsafe class Program
         the CPC. The keypad is the CPC's F0 to F9; Alt or End is COPY; Delete is
         CLR; F11 or Alt+Enter is full screen; F7 turns scanlines on and off.
         F5 saves the game as it is (one save for each game, kept with its
-        other saves) and F6 carries on from it.
+        other saves) and F6 carries on from it. With --resume, when the next
+        start offers to carry on where you left off, F6 (or Start on a pad)
+        says yes.
         """;
 
     /// <summary>
@@ -121,6 +131,8 @@ internal static unsafe class Program
         bool sdlTest = false, about = false, headless = false, traps = true, modelGiven = false, logFiles = false, listFiles = false, verbose = false;
         int scale = 1;
         bool? scanlines = null;   // null: as the playlist says, else off
+        ResumeMode? resume = null;   // null: as the playlist says, else settings.ini, else off
+        string resumeFrom = "the command line";
         long frames = -1, typeAt = DefaultTypeAt;
         var model = CpcModel.Cpc6128;
         string? screenshotPath = null, wavPath = null, typeText = null, run = null, profileOption = null, statePath = null;
@@ -149,6 +161,8 @@ internal static unsafe class Program
             else if (arg == "--files") listFiles = true;
             else if (TryValue(arg, "--profile=", out var pr) && pr.Length > 0) profileOption = pr;
             else if (TryValue(arg, "--state=", out var st) && st.Length > 0) statePath = st;
+            else if (arg == "--resume") resume = ResumeMode.Ask;
+            else if (TryValue(arg, "--resume=", out var rs) && AppSettings.ParseResume(rs) is { } mode) resume = mode;
             else if (!arg.StartsWith('-')) mediaPaths.Add(arg);
             else return Fail($"Unrecognised option: {arg}\n\n{Usage}");
         }
@@ -214,6 +228,9 @@ internal static unsafe class Program
                     case "scanlines" when (value.Length == 0 ? true : ParseOnOff(value)) is { } on:
                         scanlines ??= on;
                         break;
+                    case "resume" when AppSettings.ParseResume(value) is { } mode:
+                        if (resume is null) (resume, resumeFrom) = (mode, "the playlist");
+                        break;
                     default:
                         Console.Error.WriteLine($"Ignoring the playlist setting {name}={value}: not one CPCRaku knows.");
                         break;
@@ -245,10 +262,12 @@ internal static unsafe class Program
                 : $"Autostart: {choice.Command.TrimEnd().Replace("\n", " then ")} ({choice.Reason}).");
         }
 
-        // Files saved to tape, and F5's saved state, kept with the game's other
-        // saves (or the plain CPC's, with nothing loaded). One for every machine of the run.
+        // Files saved to tape, F5's saved state and the one saved on quitting,
+        // kept with the game's other saves (or the plain CPC's, with nothing
+        // loaded). One for every machine of the run.
         string gameSaves = savesFolder ?? Path.Combine(AppContext.BaseDirectory, "saves", "CPC");
         var quickSlot = new StateSlot(Path.Combine(gameSaves, "states"));
+        var resumeSlot = new StateSlot(Path.Combine(gameSaves, "states"), "resume");
         var tapeSaves = new TapeSaves(Path.Combine(gameSaves, "tape"))
         {
             Warn = Console.Error.WriteLine,
@@ -287,6 +306,13 @@ internal static unsafe class Program
             return (machine, started?.Command is { } command ? new AutoStarter(command) { Notice = started.Notice } : null);
         }
 
+        // settings.ini: for windows only (headless runs are tests, which mustn't depend on it).
+        var settings = headless ? AppSettings.None : LoadSettings();
+        if (resume is null && settings.Resume is { } everyGame) (resume, resumeFrom) = (everyGame, "settings.ini");
+        resume ??= ResumeMode.Off;
+        if (resume != ResumeMode.Off && !headless)
+            Console.WriteLine($"Resume: {(resume == ResumeMode.Ask ? "offer to carry on where the player left off" : "carry on where the player left off without asking")} ({resumeFrom}).");
+
         GameSession session;
         try
         {
@@ -310,6 +336,8 @@ internal static unsafe class Program
             if (!session.TryLoadState(state, out string error))
                 return Fail($"Can't load the save state {Path.GetFileName(statePath)}: {error}");
         }
+        else if (!headless && resume == ResumeMode.Auto) session.Resume(resumeSlot);
+        else if (!headless && resume == ResumeMode.Ask) session.OfferResume(resumeSlot);
         tapeSaves.Saved += (file, path) =>
         {
             Console.WriteLine($"[frame {session.Machine.Frame}] Saved {file} to tape, as {path}.");
@@ -329,7 +357,7 @@ internal static unsafe class Program
         int result = headless
             ? HeadlessMode.Run(session, frames < 0 ? 250 : frames, screenshotPath, wavPath, typeText, typeAt)
             : RunWindow(session, scale, Math.Max(frames, 0), screenshotPath, typeText, typeAt, media?.Name ?? "CPC",
-                scanlines ?? false, quickSlot);
+                scanlines ?? false, settings.Controllers, quickSlot, resume == ResumeMode.Off ? null : resumeSlot);
         diskSaves?.Save();   // anything written in the last second
         return result;
     }
@@ -337,12 +365,13 @@ internal static unsafe class Program
     /// <summary>The profiles folder next to CPCRaku; the user's own are in its <c>user</c> folder.</summary>
     private static string ProfilesFolder => Path.Combine(AppContext.BaseDirectory, "profiles");
 
-    /// <summary>Controllers' buttons from settings.ini next to CPCRaku, if it's there.</summary>
-    private static ControllerSettings LoadControllers()
+    /// <summary>settings.ini next to CPCRaku, if it's there.</summary>
+    private static AppSettings LoadSettings()
     {
         string path = Path.Combine(AppContext.BaseDirectory, "settings.ini");
-        var settings = ControllerSettings.Load(path, Console.Error.WriteLine);
-        if (settings.Count > 0) Console.WriteLine($"settings.ini sets the buttons of {settings.Count} controller{(settings.Count == 1 ? "" : "s")}.");
+        var settings = AppSettings.Load(path, Console.Error.WriteLine);
+        int count = settings.Controllers.Count;
+        if (count > 0) Console.WriteLine($"settings.ini sets the buttons of {count} controller{(count == 1 ? "" : "s")}.");
         return settings;
     }
 
@@ -404,13 +433,15 @@ internal static unsafe class Program
     }
 
     private static int RunWindow(GameSession session, int scale, long frames, string? screenshotPath,
-        string? typeText, long typeAt, string name, bool scanlines, StateSlot quickSlot)
+        string? typeText, long typeAt, string name, bool scanlines, ControllerSettings controllers,
+        StateSlot quickSlot, StateSlot? resumeSlot)
     {
         if (!SDL_Init(SDL_InitFlags.SDL_INIT_VIDEO | SDL_InitFlags.SDL_INIT_AUDIO | SDL_InitFlags.SDL_INIT_GAMEPAD))
             return Fail(SdlError.From(nameof(SDL_Init)).Message);
         try
         {
-            return WindowMode.Run(session, scale, frames, screenshotPath, typeText, typeAt, name, scanlines, LoadControllers(), quickSlot);
+            return WindowMode.Run(session, scale, frames, screenshotPath, typeText, typeAt, name, scanlines, controllers,
+                quickSlot, resumeSlot);
         }
         catch (Exception ex)
         {
@@ -429,7 +460,7 @@ internal static unsafe class Program
 
         try
         {
-            return SdlTestMode.Run(scale, frames, LoadControllers());
+            return SdlTestMode.Run(scale, frames, LoadSettings().Controllers);
         }
         catch (Exception ex)
         {

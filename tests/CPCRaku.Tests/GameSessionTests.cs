@@ -388,4 +388,170 @@ public class GameSessionTests
             Remove(slot);
         }
     }
+
+    // ---- Carrying on after quitting ------------------------------------------
+
+    /// <summary>A resume slot holding the state of <see cref="LoadsAFile"/> quit at frame 300.</summary>
+    private static StateSlot QuitAt300()
+    {
+        var slot = new StateSlot(TempSlot().Folder, "resume");
+        Assert.True(Run(LoadsAFile, CpcModel.Cpc6128, 300).SaveOnQuit(slot));
+        return slot;
+    }
+
+    [Fact]
+    public void Quitting_saves_and_the_next_start_offers_to_carry_on()
+    {
+        var slot = QuitAt300();
+        try
+        {
+            Assert.True(File.Exists(slot.StatePath));
+            Assert.True(File.Exists(slot.PicturePath));
+            var session = Run(LoadsAFile, CpcModel.Cpc6128, 5);
+            Assert.False(session.ResumeOffered);
+            Assert.True(session.OfferResume(slot));
+            RunTo(session, 100);   // the game starts afresh behind the offer
+            Assert.True(session.ResumeOffered);
+
+            Assert.True(session.AcceptResume());
+            Assert.Equal(300, session.Machine.Frame);
+            Assert.Null(session.AutoStart);
+            Assert.False(session.ResumeOffered);
+            Assert.Contains("Carrying on where you left off", session.StatusLines);
+        }
+        finally
+        {
+            Remove(slot);
+        }
+    }
+
+    [Fact]
+    public void The_offer_to_carry_on_shows_over_the_picture()
+    {
+        var slot = QuitAt300();
+        try
+        {
+            var session = Run(LoadsAFile, CpcModel.Cpc6128, 300);
+            var scratch = new FrameBuffer(Screen.Width, Screen.Height);
+            var plain = session.Picture(session.Machine.Picture, scratch).Pixels.ToArray();
+            Assert.True(session.OfferResume(slot));
+            var offered = session.Picture(session.Machine.Picture, scratch).Pixels;
+            Assert.NotEqual(plain, offered);
+        }
+        finally
+        {
+            Remove(slot);
+        }
+    }
+
+    [Fact]
+    public void The_offer_to_carry_on_counts_down_the_seconds()
+    {
+        var slot = QuitAt300();
+        try
+        {
+            var session = Run(LoadsAFile, CpcModel.Cpc6128, 5);
+            Assert.True(session.OfferResume(slot));
+            Assert.Equal(5, session.ResumeOfferSecondsLeft);
+            Assert.StartsWith("Carry on where you left off? 5\n", session.ResumeOfferText);
+            RunTo(session, 5 + 55);   // just over a second
+            Assert.Equal(4, session.ResumeOfferSecondsLeft);
+            Assert.StartsWith("Carry on where you left off? 4\n", session.ResumeOfferText);
+            RunTo(session, 5 + 240);   // just under five
+            Assert.Equal(1, session.ResumeOfferSecondsLeft);
+            RunTo(session, 5 + 255);
+            Assert.Equal(0, session.ResumeOfferSecondsLeft);
+            Assert.Null(session.ResumeOfferText);
+        }
+        finally
+        {
+            Remove(slot);
+        }
+    }
+
+    [Fact]
+    public void The_offer_to_carry_on_goes_after_a_few_seconds()
+    {
+        var slot = QuitAt300();
+        try
+        {
+            var session = Run(LoadsAFile, CpcModel.Cpc6128, 5);
+            Assert.True(session.OfferResume(slot));
+            RunTo(session, 5 + GameSession.ResumeOfferMilliseconds / 20 + 25);
+            Assert.False(session.ResumeOffered);
+            long frame = session.Machine.Frame;
+            Assert.False(session.AcceptResume());   // F6 is the quick slot's again
+            Assert.Equal(frame, session.Machine.Frame);
+        }
+        finally
+        {
+            Remove(slot);
+        }
+    }
+
+    [Fact]
+    public void Quitting_while_the_offer_shows_keeps_where_the_player_had_got_to()
+    {
+        var slot = QuitAt300();
+        try
+        {
+            var session = Run(LoadsAFile, CpcModel.Cpc6128, 5);
+            Assert.True(session.OfferResume(slot));
+            RunTo(session, 150);
+            Assert.False(session.AutoStart!.Hidden);
+            Assert.False(session.SaveOnQuit(slot));
+            Assert.Equal(300, MachineState.ReadInfo(slot.Read()).Frame);
+        }
+        finally
+        {
+            Remove(slot);
+        }
+    }
+
+    [Fact]
+    public void Quitting_while_the_game_is_still_starting_saves_nothing()
+    {
+        var slot = new StateSlot(TempSlot().Folder, "resume");
+        var session = Run(LoadsAFile, CpcModel.Cpc6128, 5);
+        Assert.True(session.AutoStart!.Hidden);
+        Assert.False(session.SaveOnQuit(slot));
+        Assert.False(slot.Exists);
+    }
+
+    [Fact]
+    public void There_is_no_offer_with_nothing_saved_or_for_other_disks()
+    {
+        var slot = QuitAt300();
+        try
+        {
+            Assert.False(Run(LoadsAFile, CpcModel.Cpc6128, 5).OfferResume(new StateSlot(TempSlot().Folder, "resume")));
+            var others = Start(CpcModel.Cpc6128, verbose: false, log: null, notice: null, LoadsAFile, AsksForAMissingFile);
+            Assert.False(others.OfferResume(slot));
+            Assert.False(others.ResumeOffered);
+            Assert.False(others.Resume(slot));
+            Assert.Equal(0, others.Machine.Frame);
+        }
+        finally
+        {
+            Remove(slot);
+        }
+    }
+
+    [Fact]
+    public void Resume_carries_on_without_asking()
+    {
+        var slot = QuitAt300();
+        try
+        {
+            var session = Start(CpcModel.Cpc464Ddi1, verbose: false, log: null, notice: null, LoadsAFile);
+            Assert.True(session.Resume(slot));
+            Assert.Equal(CpcModel.Cpc6128, session.Machine.Model);
+            Assert.Equal(300, session.Machine.Frame);
+            Assert.False(session.ResumeOffered);
+        }
+        finally
+        {
+            Remove(slot);
+        }
+    }
 }

@@ -674,6 +674,16 @@ never stopped.
   back as they were in the state, the game's own saves on them included
   (the user's decision, 2026-12-31: exact and safe); files saved through
   the file layer stay as they are.
+- **Carry on where you left off: done (2027-01-02).** Quitting saves
+  `resume.state` (not while the game is starting, nor while the offer is
+  still up, so a quick look keeps the last one). The next start shows
+  "Carry on where you left off? F6 (or Start on a pad): yes" over the
+  picture for 5 seconds, counting down, while the game starts afresh
+  behind it (the user's choice, 2027-01-02). Off unless turned on (the
+  user's decision, 2027-01-02: for the games they choose, as F5 is always
+  there): `--resume` or `#CPCRAKU:resume` for a game, or `resume = ask` in
+  settings.ini's `[General]` for every game; `auto` carries on without
+  asking.
 - A gamepad button combination for saving and loading comes with the
   controls work.
 

@@ -70,13 +70,14 @@ public sealed partial class ControllerSettings
 
         foreach (var line in IniFile.Parse(text, (number, message) => warn($"line {number}: {message}")))
         {
+            if (line.Section.Equals(AppSettings.GeneralSection, StringComparison.OrdinalIgnoreCase)) continue;   // AppSettings's
             if (!line.Section.StartsWith(SectionPrefix + " ", StringComparison.OrdinalIgnoreCase) ||
                 line.Section.Length <= SectionPrefix.Length + 1)
             {
                 if (warnedSections.Add(line.Section))
                     warn(line.Section.Length == 0
-                        ? $"line {line.LineNumber}: \"{line.Key}\" is outside a section: start with a line such as [Controller 0079:181C]."
-                        : $"line {line.LineNumber}: [{line.Section}] isn't a section CPCRaku knows: controllers' sections look like [Controller 0079:181C].");
+                        ? $"line {line.LineNumber}: \"{line.Key}\" is outside a section: start with a line such as [General] or [Controller 0079:181C]."
+                        : $"line {line.LineNumber}: [{line.Section}] isn't a section CPCRaku knows: use [General], or for a controller a section such as [Controller 0079:181C].");
                 continue;
             }
             // A section given twice is read as one.

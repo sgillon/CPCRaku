@@ -86,6 +86,7 @@ CPCRaku --model=464        the CPC 464 (given a disk, it gets the DDI-1;
 CPCRaku game.dsk --verbose    show disks, tapes, loads and saves on screen
 CPCRaku game.dsk --scanlines  darken every second row, as a monitor's
                               gaps between lines would
+CPCRaku game.dsk --resume     offer to carry on where you left off last time
 CPCRaku --sdl-test         check the window, sound, keyboard and gamepads
 CPCRaku --about            ROM copyright notice and ROM check
 CPCRaku --help             every option
@@ -97,6 +98,7 @@ A playlist lists images one per line, relative to itself. Lines starting
 ```
 #CPCRAKU:run=PIRATES.BIN
 #CPCRAKU:scanlines
+#CPCRAKU:resume
 Pirates (1987)(Microprose Software)(Disk 1 of 2).dsk
 Pirates (1987)(Microprose Software)(Disk 2 of 2).dsk
 ```
@@ -122,6 +124,13 @@ ESC key, so close the window (or hold Back + Start on a gamepad) to quit.
 | F12 | Save a screenshot, in `screenshots\` |
 | Page Down | Put in the next disk, or the tape's next side |
 | Page Up | Put the disk, or tape side, before back in |
+
+With `--resume` (or `#CPCRAKU:resume` in a game's playlist), quitting
+saves the game as it is, and next time CPCRaku offers to carry on where
+you left off: press F6 (or Start on a gamepad) within 5 seconds (it counts
+down) to say yes, or carry on playing to start afresh. `--resume=auto`
+carries on without asking. It's off unless you turn it on, for a game as
+here or for every game in `settings.ini` (see `settings.example.ini`).
 
 Page Down and Page Up are for a game that asks for another disk or side
 when CPCRaku hasn't changed it by itself. The disk light (or tape light)

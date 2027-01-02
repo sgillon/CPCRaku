@@ -188,8 +188,9 @@ public sealed class GameSession(Func<CpcModel, (CpcMachine Machine, AutoStarter?
     /// F6: carries on from the state in the slot (see <see cref="TryLoadState"/>).
     /// Callers must pick up the new <see cref="Machine"/> and <see cref="AutoStart"/>.
     /// </summary>
+    /// <param name="loaded">The status line once it's loaded.</param>
     /// <returns>True if it was loaded.</returns>
-    public bool LoadState(StateSlot slot)
+    public bool LoadState(StateSlot slot, string loaded = "Loaded the saved game")
     {
         if (!slot.Exists)
         {
@@ -213,8 +214,111 @@ public sealed class GameSession(Func<CpcModel, (CpcMachine Machine, AutoStarter?
             return false;
         }
         Paused = false;
-        Status("Loaded the saved game", always: true);
+        _resumeOffer = null;
+        Status(loaded, always: true);
         return true;
+    }
+
+    // ---- Carrying on after quitting ----------------------------------------
+
+    /// <summary>How long the offer to carry on where the player left off stays up.</summary>
+    public const int ResumeOfferMilliseconds = 5_000;
+
+    private const string ResumedText = "Carrying on where you left off";
+
+    private StateSlot? _resumeOffer;
+    private long _resumeOfferUntil;
+
+    /// <summary>True while the offer to carry on is showing: F6 (or Start) takes it up with <see cref="AcceptResume"/>.</summary>
+    public bool ResumeOffered => _resumeOffer is not null && Now < _resumeOfferUntil;
+
+    /// <summary>The whole seconds left to take up the offer to carry on, counting down to 1; 0 once it's gone.</summary>
+    public int ResumeOfferSecondsLeft => ResumeOffered ? (int)((_resumeOfferUntil - Now + 999) / 1000) : 0;
+
+    /// <summary>The offer to carry on, with its countdown, as the picture shows it; null while there isn't one.</summary>
+    public string? ResumeOfferText => ResumeOfferSecondsLeft is > 0 and var left
+        ? $"Carry on where you left off? {left}\nF6 (or Start on a pad): yes"
+        : null;
+
+    /// <summary>
+    /// At the start, offers to carry on from the state saved when the player
+    /// last quit (see <see cref="SaveOnQuit"/>), for <see cref="ResumeOfferMilliseconds"/>,
+    /// while the game starts afresh behind it. Only if there is one, and it's
+    /// for these disks or tapes.
+    /// </summary>
+    /// <returns>True if it's offered.</returns>
+    public bool OfferResume(StateSlot slot)
+    {
+        if (!CanResume(slot)) return false;
+        _resumeOffer = slot;
+        _resumeOfferUntil = Now + ResumeOfferMilliseconds;
+        Log?.Invoke($"[frame {Machine.Frame}] Offered to carry on where the player left off.");
+        return true;
+    }
+
+    /// <summary>
+    /// F6 (or Start) while the offer is showing: carries on from it. Callers
+    /// must pick up the new <see cref="Machine"/> and <see cref="AutoStart"/>.
+    /// </summary>
+    /// <returns>True if it was loaded.</returns>
+    public bool AcceptResume()
+    {
+        if (!ResumeOffered) return false;
+        var slot = _resumeOffer!;
+        _resumeOffer = null;
+        return LoadState(slot, ResumedText);
+    }
+
+    /// <summary>
+    /// At the start, carries on where the player left off without asking
+    /// (<c>--resume</c>), if the state is for these disks or tapes; otherwise
+    /// the game starts afresh. Callers must pick up the new <see cref="Machine"/>
+    /// and <see cref="AutoStart"/>.
+    /// </summary>
+    /// <returns>True if it was loaded.</returns>
+    public bool Resume(StateSlot slot) => CanResume(slot) && LoadState(slot, ResumedText);
+
+    /// <summary>
+    /// On quitting: saves the machine's state, to carry on from next time.
+    /// Not while the software is still starting, nor while the offer to carry
+    /// on is still showing, so a quick look doesn't lose where the player
+    /// had got to: the last state stays.
+    /// </summary>
+    /// <returns>True if it was saved.</returns>
+    public bool SaveOnQuit(StateSlot slot)
+    {
+        if (AutoStart?.Hidden == true || ResumeOffered)
+        {
+            Log?.Invoke($"[frame {Machine.Frame}] Not saved on quitting: {(ResumeOffered ? "the offer to carry on was still showing" : "the software was still starting")}.");
+            return false;
+        }
+        try
+        {
+            slot.Save(Machine);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log?.Invoke($"[frame {Machine.Frame}] Couldn't save the state on quitting, as {slot.StatePath}: {ex.Message}");
+            return false;
+        }
+        Log?.Invoke($"[frame {Machine.Frame}] Saved the state on quitting, as {slot.StatePath}: next time carries on from here.");
+        return true;
+    }
+
+    /// <summary>True if the slot holds a state for this machine's disks and tapes (any model).</summary>
+    private bool CanResume(StateSlot slot)
+    {
+        if (!slot.Exists) return false;
+        try
+        {
+            MachineState.CheckFits(Machine, MachineState.ReadInfo(slot.Read()), anyModel: true);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            Log?.Invoke($"[frame {Machine.Frame}] Not carrying on where the player left off: {ex.Message}");
+            return false;
+        }
     }
 
     private bool TryUse(CpcModel model)
@@ -421,13 +525,14 @@ public sealed class GameSession(Func<CpcModel, (CpcMachine Machine, AutoStarter?
         _ => "Disk",
     };
 
-    /// <summary>The picture to show: the machine's, with the lights, status lines, notice and pause over it.</summary>
+    /// <summary>The picture to show: the machine's, with the lights, status lines, notice, and pause or offer to carry on over it.</summary>
     public FrameBuffer Picture(FrameBuffer picture, FrameBuffer scratch)
     {
         Update();
         var status = StatusLines;
         string? notice = Notice;
-        if (Lights.Count == 0 && status.Count == 0 && notice is null && !Paused) return picture;
+        string? offer = ResumeOfferText;
+        if (Lights.Count == 0 && status.Count == 0 && notice is null && !Paused && offer is null) return picture;
 
         picture.Pixels.CopyTo(scratch.Pixels, 0);
         var font = Machine.Memory.LowerRom;
@@ -435,6 +540,7 @@ public sealed class GameSession(Func<CpcModel, (CpcMachine Machine, AutoStarter?
         if (Lights.Count > 0) Overlay.DrawLights(scratch, font, Lights);
         if (notice is not null) Video.Notice.Draw(scratch, font, notice);
         if (Paused) Video.Notice.DrawCentred(scratch, font, "Paused: F9 to carry on");
+        else if (offer is not null) Video.Notice.DrawCentred(scratch, font, offer);
         return scratch;
     }
 }

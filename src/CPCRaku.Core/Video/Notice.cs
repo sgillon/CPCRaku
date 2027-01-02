@@ -47,9 +47,12 @@ public static class Notice
     public static void Draw(FrameBuffer frame, ReadOnlySpan<byte> lowerRom, string text) =>
         DrawBox(frame, lowerRom, Wrap(text), top: null);
 
-    /// <summary>Draws a line of text in a box of the same kind in the middle of the frame (as "Paused" is).</summary>
-    public static void DrawCentred(FrameBuffer frame, ReadOnlySpan<byte> lowerRom, string text) =>
-        DrawBox(frame, lowerRom, [text], top: (frame.Height - CharHeight) / 2 - Padding - Border);
+    /// <summary>Draws the text in a box of the same kind in the middle of the frame (as "Paused" is), a line for each \n.</summary>
+    public static void DrawCentred(FrameBuffer frame, ReadOnlySpan<byte> lowerRom, string text)
+    {
+        var lines = text.Split('\n').ToList();
+        DrawBox(frame, lowerRom, lines, top: (frame.Height - lines.Count * CharHeight) / 2 - Padding - Border);
+    }
 
     /// <param name="top">The box's top row; null to sit it along the bottom.</param>
     private static void DrawBox(FrameBuffer frame, ReadOnlySpan<byte> lowerRom, List<string> lines, int? top)

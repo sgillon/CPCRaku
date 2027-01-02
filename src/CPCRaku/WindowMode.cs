@@ -16,6 +16,8 @@ namespace CPCRaku;
 /// key. F5 saves the game's state and F6 carries on from it, F7 turns scanlines on and off, F8 dumps
 /// the machine's state, F9 pauses, F10 starts the software again, and F12 saves a screenshot. Page Down puts in the next disk (or
 /// tape side) and Page Up the one before, for disk changes CPCRaku misses.
+/// Quitting saves the game's state, and while the offer to carry on from it
+/// is showing at the next start, F6 (or Start on a pad) takes it up.
 /// </summary>
 /// <remarks>
 /// <para>The sound card sets the pace: each frame's samples are queued, then
@@ -45,8 +47,10 @@ internal static unsafe class WindowMode
     /// <param name="scanlines">True to darken every second row of the picture (see <see cref="SdlVideo.Scanlines"/>).</param>
     /// <param name="controllers">Controllers' buttons from settings.ini.</param>
     /// <param name="quickSlot">Where F5 saves the game's state and F6 loads it from.</param>
+    /// <param name="resumeSlot">Where quitting saves the game's state, to carry on from next time; null not to.</param>
     public static int Run(GameSession session, int scale, long maxFrames, string? screenshotPath,
-        string? typeText, long typeAt, string name, bool scanlines, ControllerSettings controllers, StateSlot quickSlot)
+        string? typeText, long typeAt, string name, bool scanlines, ControllerSettings controllers,
+        StateSlot quickSlot, StateSlot? resumeSlot)
     {
         var machine = session.Machine;
         var autoStart = session.AutoStart;
@@ -66,7 +70,7 @@ internal static unsafe class WindowMode
         var withNotice = new FrameBuffer(Screen.Width, Screen.Height);
         SDL_StartTextInput(video.Window);
 
-        bool quit = false, restart = false, loadState = false;
+        bool quit = false, playerQuit = false, restart = false, loadState = false, startWasDown = false;
         int quitHeld = 0;
         ulong nextFrame = SDL_GetTicksNS();
         while (!quit)
@@ -78,7 +82,7 @@ internal static unsafe class WindowMode
                 switch (e.Type)
                 {
                     case SDL_EventType.SDL_EVENT_QUIT:
-                        quit = true;
+                        quit = playerQuit = true;
                         continue;
                     case SDL_EventType.SDL_EVENT_KEY_DOWN when !e.key.repeat &&
                         (e.key.scancode == SDL_Scancode.SDL_SCANCODE_F11 ||
@@ -127,13 +131,22 @@ internal static unsafe class WindowMode
             }
 
             // Back + Start held on any pad: the launcher-friendly way out.
-            bool comboDown = false;
+            // Start alone takes up the offer to carry on, as F6 does.
+            bool comboDown = false, startDown = false;
             for (int i = 0; i < pads.Count; i++)
-                comboDown |= pads.Pressed(i, ControllerButton.Back) && pads.Pressed(i, ControllerButton.Start);
+            {
+                bool start = pads.Pressed(i, ControllerButton.Start), back = pads.Pressed(i, ControllerButton.Back);
+                comboDown |= start && back;
+                startDown |= start && !back;
+            }
             quitHeld = comboDown ? quitHeld + 1 : 0;
-            if (quitHeld >= QuitHoldFrames) quit = true;
+            if (quitHeld >= QuitHoldFrames) quit = playerQuit = true;
+            if (startDown && !startWasDown && session.ResumeOffered) loadState = true;
+            startWasDown = startDown;
 
-            if (loadState ? session.LoadState(quickSlot) : restart ? session.Restart() : session.RestartIfNeeded())
+            bool changed = loadState ? (session.ResumeOffered ? session.AcceptResume() : session.LoadState(quickSlot))
+                : restart ? session.Restart() : session.RestartIfNeeded();
+            if (changed)
             {
                 machine = session.Machine;
                 autoStart = session.AutoStart;
@@ -218,6 +231,7 @@ internal static unsafe class WindowMode
             }
         }
 
+        if (playerQuit && resumeSlot is not null) session.SaveOnQuit(resumeSlot);
         if (screenshotPath is not null)
         {
             PngWriter.Write(screenshotPath, machine.Picture, scaleY: 2);

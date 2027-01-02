@@ -62,7 +62,7 @@ Run `CPCRaku --help` to see all the options.
 | Buttons in the wrong place? | Move them in `settings.ini`: copy `settings.example.ini`, which explains how. `CPCRaku --sdl-test` shows the button numbers. |
 | F11 or Alt+Enter | Full screen. |
 | F5 | Save the game as it is, whatever the game itself allows. There's one such save for each game: a new one replaces it. |
-| F6 | Carry on from the F5 save, exactly where it was (disks the game wrote to go back to as they were then). |
+| F6 | Carry on from the F5 save, exactly where it was (disks the game wrote to go back to as they were then). With `--resume`, while a game starts and offers to carry on where you left off, F6 (or Start on a gamepad) says yes. |
 | F7 | Scanlines on and off: every second row darkened, as on a monitor. |
 | F9 | Pause, and carry on. |
 | F10 | Start the game again from the beginning (a reset). |

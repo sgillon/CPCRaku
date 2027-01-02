@@ -82,6 +82,27 @@ picture and sound must match, and the two machines' states must end the
 same, section by section; a failure names the sections that differ. A part
 of a chip left out of the state shows up straight away.
 
+## Carrying on after quitting
+
+Off unless turned on: `--resume[=ask|auto|off]`, `#CPCRAKU:resume[=...]` in
+a playlist, or `resume = ...` in settings.ini's `[General]` section, for
+every game (`AppSettings`); the command line wins, then the playlist, then
+settings.ini. With it on (ask or auto), closing the window (or Back + Start held on a pad) saves the state as
+`saves\<game>\states\resume.state`, with `resume.png`, apart from the
+F5 slot (`GameSession.SaveOnQuit`). It isn't saved while the game is still
+starting behind the black screen, nor while the offer to carry on is still
+showing: a quick look at a game mustn't lose where the player had got to.
+A run stopped by `--frames` doesn't save.
+
+At the next start, if there's a resume state for the same disks and tapes,
+`GameSession.OfferResume` shows "Carry on where you left off?" for
+`ResumeOfferMilliseconds` (5 seconds of the player's time, counting down
+on the screen), while the game starts afresh behind it. F6, or Start on a
+pad, takes it up (`AcceptResume`); after that F6 is the quick slot's
+again. With auto, it's loaded without asking (`Resume`). Headless runs
+ignore it all (and don't read settings.ini), and runs given `--state`
+don't offer.
+
 ## Using a state from an F8 dump
 
 Every F8 dump holds `machine.state`. Run CPCRaku with the same disks or
