@@ -26,6 +26,13 @@ public sealed class DskSector(byte c, byte h, byte r, byte n, byte st1, byte st2
 
     private int _nextCopy;
 
+    /// <summary>Which copy <see cref="NextRead"/> gives next (for save states).</summary>
+    internal int NextCopy
+    {
+        get => _nextCopy;
+        set => _nextCopy = value;
+    }
+
     /// <summary>The data for the next read, moving on through the copies of a weak sector.</summary>
     public byte[] NextRead()
     {
@@ -104,6 +111,90 @@ public sealed class DskImage
         if (cylinder >= Cylinders || side >= Sides) return;
         _tracks[cylinder, side] = track;
         Writes++;
+    }
+
+    /// <summary>
+    /// Everything on the disk, exactly, for a save state: every track and
+    /// sector, and which copy of each weak sector is read next.
+    /// </summary>
+    internal byte[] StateBytes()
+    {
+        using var stream = new MemoryStream();
+        using (var w = new State.StateWriter(stream))
+        {
+            w.Write(Cylinders);
+            w.Write(Sides);
+            foreach (var track in _tracks)
+            {
+                w.Write(track.Gap3);
+                w.Write(track.Filler);
+                w.Write(track.Sectors.Count);
+                foreach (var sector in track.Sectors)
+                {
+                    w.Write(sector.C);
+                    w.Write(sector.H);
+                    w.Write(sector.R);
+                    w.Write(sector.N);
+                    w.Write(sector.St1);
+                    w.Write(sector.St2);
+                    w.Write(sector.Copies.Length);
+                    foreach (var copy in sector.Copies) w.WriteBlock(copy);
+                    w.Write(sector.NextCopy);
+                }
+            }
+        }
+        return stream.ToArray();
+    }
+
+    /// <summary>
+    /// Puts back what <see cref="StateBytes"/> recorded, in this same image,
+    /// so everything holding it sees the change. If anything differs, it
+    /// counts as a write (so the file layer reads the disk again, and the
+    /// change is kept as any write is).
+    /// </summary>
+    /// <exception cref="InvalidDataException">The state's disk is a different size: not this disk.</exception>
+    internal void RestoreState(byte[] state)
+    {
+        if (state.AsSpan().SequenceEqual(StateBytes())) return;
+        using var stream = new MemoryStream(state);
+        using var r = new State.StateReader(stream);
+        if (r.ReadInt32() != Cylinders || r.ReadInt32() != Sides)
+            throw new InvalidDataException($"The save state's copy of {Name} isn't the same size as the disk.");
+        var tracks = new DskTrack[Cylinders, Sides];
+        for (int cylinder = 0; cylinder < Cylinders; cylinder++)
+        {
+            for (int side = 0; side < Sides; side++)
+            {
+                byte gap3 = r.ReadByte(), filler = r.ReadByte();
+                int count = r.ReadInt(0, 255);
+                var sectors = new List<DskSector>(count);
+                for (int i = 0; i < count; i++)
+                {
+                    byte c = r.ReadByte(), h = r.ReadByte(), id = r.ReadByte(), n = r.ReadByte(), st1 = r.ReadByte(), st2 = r.ReadByte();
+                    var copies = new byte[r.ReadInt(1, 64)][];
+                    for (int copy = 0; copy < copies.Length; copy++) copies[copy] = r.ReadBlock();
+                    sectors.Add(new DskSector(c, h, id, n, st1, st2, copies) { NextCopy = r.ReadInt(0, copies.Length - 1) });
+                }
+                tracks[cylinder, side] = new DskTrack(cylinder, side, gap3, filler, sectors);
+            }
+        }
+        Array.Copy(tracks, _tracks, tracks.Length);
+        Writes++;
+    }
+
+    /// <summary>A disk made from what <see cref="StateBytes"/> recorded (one the machine was given outside its disk list).</summary>
+    internal static DskImage FromState(string name, byte[] state)
+    {
+        if (state.Length < 8) throw State.StateReader.Damaged();
+        int cylinders = BitConverter.ToInt32(state, 0), sides = BitConverter.ToInt32(state, 4);
+        if (cylinders is < 1 or > 255 || sides is < 1 or > MaxSides) throw State.StateReader.Damaged();
+        var tracks = new DskTrack[cylinders, sides];
+        for (int cylinder = 0; cylinder < cylinders; cylinder++)
+            for (int side = 0; side < sides; side++) tracks[cylinder, side] = DskTrack.Unformatted(cylinder, side);
+        var disk = new DskImage(name, true, "CPCRaku", tracks);
+        disk.RestoreState(state);
+        disk.Writes = 0;
+        return disk;
     }
 
     /// <summary>

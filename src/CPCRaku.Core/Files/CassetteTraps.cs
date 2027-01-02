@@ -72,6 +72,7 @@ public sealed class CassetteTraps(CpcMachine machine)
 
     /// <summary>The saved file being read in place of the tape, and the next of its blocks.</summary>
     private IReadOnlyList<TapeBlock>? _saved;
+    private string? _savedName;   // the name it was found by, for save states
     private int _savedNext;
 
     /// <summary>True if the last file opened was for writing.</summary>
@@ -231,6 +232,47 @@ public sealed class CassetteTraps(CpcMachine machine)
     }
 
     /// <summary>
+    /// Where a read or write through the firmware has got to, for a save
+    /// state. Copies of tape routines aren't kept: they're found again in
+    /// memory as the state is loaded.
+    /// </summary>
+    internal void SaveState(State.StateWriter w)
+    {
+        w.Write(_reader);
+        w.Write(_motorWait);
+        w.Write(_writer);
+        w.Write(_inOpen);
+        w.Write(_outOpen);
+        w.Write(_scanIn);
+        w.WriteOptional(_saved is null ? null : _savedName);
+        w.Write(_savedNext);
+        w.Write(_writing);
+        w.Write(RecordsWritten);
+        w.Write(_promptFor);
+        w.Write(_promptReturn);
+        w.Write(RecordsServed);
+    }
+
+    internal void LoadState(State.StateReader r)
+    {
+        _reader = r.ReadInt32();
+        _motorWait = r.ReadInt32();
+        _writer = r.ReadInt32();
+        _inOpen = r.ReadInt32();
+        _outOpen = r.ReadInt32();
+        _scanIn = r.ReadInt32();
+        _savedName = r.ReadOptional();
+        _saved = _savedName is null ? null : Saves?.Find(_savedName);
+        _savedNext = r.ReadInt32();
+        _writing = r.ReadBoolean();
+        RecordsWritten = r.ReadInt64();
+        _promptFor = r.ReadInt32();
+        _promptReturn = r.ReadInt32();
+        RecordsServed = r.ReadInt64();
+        FindRoutines();
+    }
+
+    /// <summary>
     /// At a copy of a tape routine, if it's still there as the CPU sees it:
     /// keeps a save, or answers a load. False to let the routine run.
     /// </summary>
@@ -371,7 +413,8 @@ public sealed class CassetteTraps(CpcMachine machine)
         if (forWriting || Saves is null || cpu.B == 0) return;
         var name = new char[cpu.B];
         for (int i = 0; i < name.Length; i++) name[i] = (char)(machine.Memory.ReadRam((ushort)(cpu.HL + i)) & 0x7F);
-        _saved = Saves.Find(new string(name));
+        _savedName = new string(name);
+        _saved = Saves.Find(_savedName);
         if (_saved is not null) Trace?.Invoke($"Reading {new string(name).TrimEnd()} from the tape saves");
     }
 

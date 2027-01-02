@@ -171,6 +171,78 @@ public sealed class AmsdosTraps
     }
 
     /// <summary>
+    /// The files open for reading and writing, and what counts towards the
+    /// next disk choice, for a save state. A file being read is kept whole,
+    /// as it was opened.
+    /// </summary>
+    internal void SaveState(State.StateWriter w)
+    {
+        w.Write(_in is not null);
+        if (_in is { } stream)
+        {
+            WriteFile(w, stream.File);
+            w.WriteBlock(stream.Header);
+            w.Write(stream.Position);
+            w.Write((int)stream.State);
+        }
+        w.Write(_out is not null);
+        if (_out is { } output)
+        {
+            w.Write(output.User);
+            w.Write(output.Name.User ?? -1);
+            w.Write(output.Name.Drive is { } drive ? (int)drive : -1);
+            w.Write(output.Name.Name);
+            w.WriteOptional(output.Name.Extension);
+            w.Write(output.HeaderAddress);
+            w.WriteBlock(output.Chars.ToArray());
+            w.Write(output.Direct is not null);
+            if (output.Direct is not null) w.WriteBlock(output.Direct);
+        }
+        w.Write(_pressesAtLastCall);
+        w.Write(_printed.ToString());
+        w.Write(CallsAnswered);
+        Store.SaveState(w);
+    }
+
+    internal void LoadState(State.StateReader r)
+    {
+        _in = null;
+        if (r.ReadBoolean())
+        {
+            var file = ReadFile(r);
+            _in = new InStream(file, r.ReadBlock());
+            _in.Position = r.ReadInt(0, int.MaxValue);
+            _in.State = (InState)r.ReadInt((int)InState.Opened, (int)InState.Direct);
+        }
+        _out = null;
+        if (r.ReadBoolean())
+        {
+            int user = r.ReadInt32();
+            int nameUser = r.ReadInt32(), drive = r.ReadInt32();
+            var name = new AmsdosName(nameUser < 0 ? null : nameUser, drive < 0 ? null : (char)drive, r.ReadString(), r.ReadOptional());
+            _out = new OutStream(user, name, r.ReadUInt16());
+            _out.Chars.AddRange(r.ReadBlock());
+            if (r.ReadBoolean()) _out.Direct = r.ReadBlock();
+        }
+        _pressesAtLastCall = r.ReadInt64();
+        _printed.Clear().Append(r.ReadString());
+        CallsAnswered = r.ReadInt64();
+        Store.LoadState(r);
+    }
+
+    private static void WriteFile(State.StateWriter w, StoredFile file)
+    {
+        w.Write(file.User);
+        w.Write(file.Name);
+        w.Write(file.Extension);
+        w.WriteBlock(file.Contents);
+        w.Write(file.Disk);
+    }
+
+    private static StoredFile ReadFile(State.StateReader r) =>
+        new(r.ReadInt32(), r.ReadString(), r.ReadString(), r.ReadBlock(), r.ReadInt32());
+
+    /// <summary>
     /// Called as the disk controller starts a read or write of drive A that
     /// the software asked for itself (or AMSDOS did, for a call left to it).
     /// The store's choosers may change the disk first. The player's presses

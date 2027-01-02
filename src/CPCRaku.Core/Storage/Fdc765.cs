@@ -490,6 +490,96 @@ public sealed class Fdc765
         Finish(0, 0, 0);
     }
 
+    // ---- Save states -------------------------------------------------------
+
+    /// <summary>
+    /// The drives and the controller, mid-command if need be. Disks are
+    /// written as numbers, from <paramref name="diskNumber"/> (-1 for none):
+    /// the machine keeps the disks themselves.
+    /// </summary>
+    internal void SaveState(State.StateWriter w, Func<DskImage?, int> diskNumber)
+    {
+        foreach (var drive in Drives)
+        {
+            w.Write(diskNumber(drive.Disk));
+            drive.SaveState(w);
+        }
+        w.WriteBlock(_command);
+        w.WriteBlock(_result);
+        w.Write(_seekResults.Count);
+        foreach (var (st0, cylinder) in _seekResults)
+        {
+            w.Write(st0);
+            w.Write(cylinder);
+        }
+        w.Write((int)_phase);
+        w.Write(_commandLength);
+        w.Write(_commandCount);
+        w.Write(_resultLength);
+        w.Write(_resultIndex);
+        w.Write((int)_op);
+        w.Write(_drive);
+        w.Write(_head);
+        w.Write(_sectorsLeft);
+        w.Write(_c);
+        w.Write(_h);
+        w.Write(_r);
+        w.Write(_n);
+        w.Write(_eot);
+        w.Write(_dtl);
+        w.Write(_multiTrack);
+        w.Write(_skipDeleted);
+        w.Write(_st0);
+        w.Write(_st1);
+        w.Write(_st2);
+        w.Write(_stopAfterSector);
+        // The sector being read or written is always on the current track.
+        w.Write(_sector is null ? -1 : Drive.CurrentTrack(_head).Sectors.IndexOf(_sector));
+        w.WriteBlock(_buffer);
+        w.Write(_bufferIndex);
+        w.Write(_toCpu);
+        w.Write(CommandsExecuted);
+    }
+
+    /// <param name="diskAt">The disk for a number <see cref="SaveState"/> wrote (null for -1).</param>
+    internal void LoadState(State.StateReader r, Func<int, DskImage?> diskAt)
+    {
+        foreach (var drive in Drives) drive.LoadState(r, diskAt(r.ReadInt32()));
+        r.ReadBlockInto(_command);
+        r.ReadBlockInto(_result);
+        _seekResults.Clear();
+        int seeks = r.ReadInt(0, 64);
+        for (int i = 0; i < seeks; i++) _seekResults.Enqueue((r.ReadByte(), r.ReadByte()));
+        _phase = (Phase)r.ReadInt((int)Phase.Command, (int)Phase.Result);
+        _commandLength = r.ReadInt(0, _command.Length);
+        _commandCount = r.ReadInt(0, _command.Length);
+        _resultLength = r.ReadInt(0, _result.Length);
+        _resultIndex = r.ReadInt(0, _result.Length);
+        _op = (Op)r.ReadInt((int)Op.None, (int)Op.ScanHighOrEqual);
+        _drive = r.ReadInt(0, Drives.Length - 1);
+        _head = r.ReadInt(0, 1);
+        _sectorsLeft = r.ReadInt32();
+        _c = r.ReadByte();
+        _h = r.ReadByte();
+        _r = r.ReadByte();
+        _n = r.ReadByte();
+        _eot = r.ReadByte();
+        _dtl = r.ReadByte();
+        _multiTrack = r.ReadBoolean();
+        _skipDeleted = r.ReadBoolean();
+        _st0 = r.ReadByte();
+        _st1 = r.ReadByte();
+        _st2 = r.ReadByte();
+        _stopAfterSector = r.ReadBoolean();
+        var sectors = Drive.CurrentTrack(_head).Sectors;
+        int sector = r.ReadInt(-1, sectors.Count - 1);
+        _sector = sector < 0 ? null : sectors[sector];
+        _buffer = r.ReadBlock();
+        _bufferIndex = r.ReadInt(0, _buffer.Length);
+        _toCpu = r.ReadBoolean();
+        CommandsExecuted = r.ReadInt64();
+    }
+
     // ---- Results -----------------------------------------------------------
 
     /// <summary>Ends a command with the standard seven-byte result.</summary>

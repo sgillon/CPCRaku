@@ -16,6 +16,8 @@ namespace CPCRaku.Core;
 /// <item><c>memory.bin</c>: the 64K as the processor sees it now, with
 /// whichever ROMs are switched in.</item>
 /// <item><c>screen.png</c>: the picture.</item>
+/// <item><c>machine.state</c>: a save state (see <see cref="State.MachineState"/>), to start
+/// from with <c>--state</c> and the same disks or tapes.</item>
 /// </list>
 /// </remarks>
 public static class StateDump
@@ -36,7 +38,11 @@ public static class StateDump
         File.WriteAllBytes(Path.Combine(folder, "memory.bin"), seen);
 
         PngWriter.Write(Path.Combine(folder, "screen.png"), machine.Picture, scaleY: 2);
+        File.WriteAllBytes(Path.Combine(folder, StateFileName), State.MachineState.Save(machine));
     }
+
+    /// <summary>The save state's name in the folder.</summary>
+    public const string StateFileName = "machine.state";
 
     /// <summary>The state as text.</summary>
     public static string Describe(CpcMachine machine)

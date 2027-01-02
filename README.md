@@ -113,6 +113,8 @@ ESC key, so close the window (or hold Back + Start on a gamepad) to quit.
 
 | Key | |
 |---|---|
+| F5 | Save the game as it is, in `saves\<game>\states\` (one save per game: a new one replaces it) |
+| F6 | Carry on from the F5 save |
 | F7 | Turn scanlines on and off (see `--scanlines`) |
 | F8 | Dump the machine's state for a bug report, in `dumps\` |
 | F9 | Pause, and carry on |

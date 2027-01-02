@@ -45,6 +45,22 @@ public sealed class FloppyDrive
     /// <summary>The index, in the current track, of the sector coming under the head next.</summary>
     public int NextSectorIndex(DskTrack track) => track.Sectors.Count == 0 ? 0 : _rotation % track.Sectors.Count;
 
+    /// <summary>The head's place and the motor (the disk in it is the machine's to keep).</summary>
+    internal void SaveState(State.StateWriter w)
+    {
+        w.Write(_rotation);
+        w.Write(Cylinder);
+        w.Write(MotorOn);
+    }
+
+    internal void LoadState(State.StateReader r, DskImage? disk)
+    {
+        Disk = disk;
+        _rotation = r.ReadInt(0, int.MaxValue);
+        Cylinder = r.ReadInt(0, LastCylinder);
+        MotorOn = r.ReadBoolean();
+    }
+
     /// <summary>Records that the sector at <paramref name="index"/> has just passed under the head.</summary>
     public void Passed(DskTrack track, int index) =>
         _rotation = track.Sectors.Count == 0 ? 0 : (index + 1) % track.Sectors.Count;

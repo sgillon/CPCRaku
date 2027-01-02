@@ -227,6 +227,53 @@ public sealed class Crtc6845
         _vDisplay = true;
     }
 
+    /// <summary>The registers and the counters, so the picture carries on from the same place in the frame.</summary>
+    internal void SaveState(State.StateWriter w)
+    {
+        w.WriteBlock(_r);
+        w.Write(_selected);
+        w.Write(_hcc);
+        w.Write(_vlc);
+        w.Write(_vcc);
+        w.Write(_lineEnds);
+        w.Write(_lastLineAtStart);
+        w.Write(_lastLine);
+        w.Write(_adjustChecked);
+        w.Write(_inAdjust);
+        w.Write(_vsyncMatch);
+        w.Write(_rowStart);
+        w.Write(_hDisplay);
+        w.Write(_vDisplay);
+        w.Write(_hsyncCount);
+        w.Write(_vsyncCount);
+        w.Write(MemoryAddress);
+        w.Write(Hsync);
+        w.Write(Vsync);
+    }
+
+    internal void LoadState(State.StateReader r)
+    {
+        r.ReadBlockInto(_r);
+        _selected = r.ReadInt(0, 0x1F);
+        _hcc = r.ReadInt(0, 0xFF);
+        _vlc = r.ReadInt(0, 0x1F);
+        _vcc = r.ReadInt(0, 0x7F);
+        _lineEnds = r.ReadBoolean();
+        _lastLineAtStart = r.ReadBoolean();
+        _lastLine = r.ReadBoolean();
+        _adjustChecked = r.ReadBoolean();
+        _inAdjust = r.ReadBoolean();
+        _vsyncMatch = r.ReadBoolean();
+        _rowStart = r.ReadInt(0, 0x3FFF);
+        _hDisplay = r.ReadBoolean();
+        _vDisplay = r.ReadBoolean();
+        _hsyncCount = r.ReadInt32();
+        _vsyncCount = r.ReadInt32();
+        MemoryAddress = r.ReadInt(0, 0x3FFF);
+        Hsync = r.ReadBoolean();
+        Vsync = r.ReadBoolean();
+    }
+
     /// <summary>Starts VSYNC if C4 has just come to equal R7.</summary>
     private void CompareVsync(bool blocked)
     {

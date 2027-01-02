@@ -113,6 +113,23 @@ public sealed class Screen
         FramesCompleted++;
     }
 
+    /// <summary>Where the beam is, and the picture so far (parts of it may not be drawn again).</summary>
+    internal void SaveState(State.StateWriter w)
+    {
+        w.Write(_beamX);
+        w.Write(_beamY);
+        w.Write(FramesCompleted);
+        w.WriteAll(Frame.Pixels);
+    }
+
+    internal void LoadState(State.StateReader r)
+    {
+        _beamX = r.ReadInt(0, MaxLineLength);
+        _beamY = r.ReadInt(0, MaxLines);
+        FramesCompleted = r.ReadInt64();
+        r.ReadAllInto(Frame.Pixels);
+    }
+
     private static byte[][] BuildPenTables()
     {
         var tables = new byte[4][];

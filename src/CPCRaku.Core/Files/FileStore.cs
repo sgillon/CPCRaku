@@ -314,6 +314,42 @@ public sealed class FileStore
             && pair.First.N == pair.Second.N
             && pair.First.Copies.FirstOrDefault().AsSpan().SequenceEqual(pair.Second.Copies.FirstOrDefault()));
 
+    /// <summary>
+    /// Which disk is in drive A and what the disk choices go by. The files
+    /// come from the disks (put back first, by the machine); files saved to
+    /// the saves folder stay as they are.
+    /// </summary>
+    internal void SaveState(State.StateWriter w)
+    {
+        w.Write(_currentDisk);
+        w.Write(_lastOpened is not null);
+        if (_lastOpened is { } opened)
+        {
+            w.Write(opened.User);
+            w.Write(opened.Name);
+            w.Write(opened.Extension);
+        }
+        w.Write(_changedByHand);
+        w.Write(_lastSectorRead is not null);
+        if (_lastSectorRead is { } read)
+        {
+            w.Write(read.Disk);
+            w.Write(read.Cylinder);
+            w.Write(read.Head);
+            w.Write(read.SectorId);
+        }
+    }
+
+    /// <summary>Puts back what <see cref="SaveState"/> kept. The disk in drive A changes without <see cref="CurrentDiskChanged"/>.</summary>
+    internal void LoadState(State.StateReader r)
+    {
+        _currentDisk = r.ReadInt(0, Disks.Count - 1);
+        _lastOpened = r.ReadBoolean() ? new FileKey(r.ReadInt32(), r.ReadString(), r.ReadString()) : null;
+        _changedByHand = r.ReadBoolean();
+        _lastSectorRead = r.ReadBoolean() ? (r.ReadInt32(), r.ReadInt32(), r.ReadInt32(), r.ReadByte()) : null;
+        RefreshWrittenDisks();
+    }
+
     private StoredFile? Find(int user, AmsdosName name)
     {
         if (SaveDiskIn)

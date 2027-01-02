@@ -1,4 +1,5 @@
 using CPCRaku.Core.Files;
+using CPCRaku.Core.State;
 using CPCRaku.Core.Video;
 
 namespace CPCRaku.Core.Launch;
@@ -116,6 +117,103 @@ public sealed class GameSession(Func<CpcModel, (CpcMachine Machine, AutoStarter?
         if (!TryUse(Machine.Model)) return false;
         Log?.Invoke($"[frame {frame}] Started again (reset).");
         Status("Started again", always: true);
+        return true;
+    }
+
+    /// <summary>
+    /// Carries on from a save state: on this machine, or on a new one if the
+    /// state is for another model. The autostart is over (the state carries
+    /// on from wherever it was). Callers must pick up the new
+    /// <see cref="Machine"/> and <see cref="AutoStart"/>.
+    /// </summary>
+    /// <param name="error">Why the state couldn't be loaded, for the player.</param>
+    /// <returns>True if it was loaded.</returns>
+    public bool TryLoadState(byte[] state, out string error)
+    {
+        try
+        {
+            var info = MachineState.ReadInfo(state);
+            MachineState.CheckFits(Machine, info, anyModel: true);
+            long frame = Machine.Frame;
+            if (info.Model != Machine.Model && !TryUse(info.Model))
+            {
+                error = $"CPCRaku couldn't start the CPC {info.Model.DisplayName()} the save state is for.";
+                return false;
+            }
+            MachineState.Load(Machine, state);
+            AutoStart = null;
+            _needs6128 = null;
+            _diskCount = _tapeCount = -1;   // no lights for what the state did before
+            Log?.Invoke($"[frame {frame}] Loaded a save state from {info.SavedAt.ToLocalTime():yyyy-MM-dd HH:mm:ss}: " +
+                        $"the CPC {info.Model.DisplayName()} carries on from its frame {info.Frame}.");
+            error = "";
+            return true;
+        }
+        catch (InvalidDataException ex)
+        {
+            error = ex.Message;
+            Log?.Invoke($"[frame {Machine.Frame}] Couldn't load the save state: {ex.Message}");
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// F5: saves the machine's state in the slot, replacing what was there.
+    /// Not while the software is still starting, behind the black screen.
+    /// </summary>
+    /// <returns>True if it was saved.</returns>
+    public bool SaveState(StateSlot slot)
+    {
+        if (AutoStart?.Hidden == true)
+        {
+            Status("The game is still starting: save once it's going", always: true);
+            return false;
+        }
+        try
+        {
+            slot.Save(Machine);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log?.Invoke($"[frame {Machine.Frame}] Couldn't save the state as {slot.StatePath}: {ex.Message}");
+            Tell($"The game couldn't be saved: {ex.Message}");
+            return false;
+        }
+        Log?.Invoke($"[frame {Machine.Frame}] Saved the state as {slot.StatePath}.");
+        Status("Saved: F6 carries on from here", always: true);
+        return true;
+    }
+
+    /// <summary>
+    /// F6: carries on from the state in the slot (see <see cref="TryLoadState"/>).
+    /// Callers must pick up the new <see cref="Machine"/> and <see cref="AutoStart"/>.
+    /// </summary>
+    /// <returns>True if it was loaded.</returns>
+    public bool LoadState(StateSlot slot)
+    {
+        if (!slot.Exists)
+        {
+            Status("Nothing saved yet: F5 saves", always: true);
+            return false;
+        }
+        byte[] state;
+        try
+        {
+            state = slot.Read();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log?.Invoke($"[frame {Machine.Frame}] Couldn't read the state {slot.StatePath}: {ex.Message}");
+            Tell($"The saved game couldn't be read: {ex.Message}");
+            return false;
+        }
+        if (!TryLoadState(state, out string error))
+        {
+            Tell($"The saved game couldn't be loaded. {error}");
+            return false;
+        }
+        Paused = false;
+        Status("Loaded the saved game", always: true);
         return true;
     }
 

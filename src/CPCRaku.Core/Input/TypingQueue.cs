@@ -33,6 +33,27 @@ public sealed class TypingQueue
         return skipped.ToString();
     }
 
+    internal void SaveState(State.StateWriter w)
+    {
+        w.Write(_pending.Count);
+        foreach (var (key, shift) in _pending)
+        {
+            w.Write((int)key);
+            w.Write(shift);
+        }
+        w.Write(_framesLeft);
+        w.Write(_holding);
+    }
+
+    internal void LoadState(State.StateReader r)
+    {
+        _pending.Clear();
+        int count = r.ReadInt(0, 1 << 20);
+        for (int i = 0; i < count; i++) _pending.Enqueue(((CpcKey)r.ReadInt(0, Keyboard.Rows * 8 - 1), r.ReadBoolean()));
+        _framesLeft = r.ReadInt32();
+        _holding = r.ReadBoolean();
+    }
+
     /// <summary>Called at the start of each frame: sets the keyboard's typed key for the frame.</summary>
     public void NextFrame(Keyboard keyboard)
     {

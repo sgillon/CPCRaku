@@ -96,6 +96,25 @@ public sealed class Ppi8255
         }
     }
 
+    internal void SaveState(State.StateWriter w)
+    {
+        w.Write(_control);
+        w.Write(_portA);
+        w.Write(_portC);
+        w.Write(CassetteOutChanges);
+        w.Write(CassetteIn);
+    }
+
+    /// <summary>Puts the ports back as they were, without driving the AY (its own state is loaded separately).</summary>
+    internal void LoadState(State.StateReader r)
+    {
+        _control = r.ReadByte();
+        _portA = r.ReadByte();
+        _portC = r.ReadByte();
+        CassetteOutChanges = r.ReadInt64();
+        CassetteIn = r.ReadBoolean();
+    }
+
     /// <summary>Port C bits 7 and 6 (BDIR, BC1): 00 inactive, 01 read, 10 write, 11 select a register.</summary>
     private void DriveAy()
     {

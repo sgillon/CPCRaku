@@ -108,4 +108,27 @@ public sealed class GateArray
     }
 
     public void OnVsyncStarted() => _vsyncDelay = 2;
+
+    internal void SaveState(State.StateWriter w)
+    {
+        w.WriteBlock(_inks);
+        w.Write(_pen);
+        w.Write(_pendingMode);
+        w.Write(_vsyncDelay);
+        w.Write(Mode);
+        w.Write(InterruptCounter);
+        w.Write(InterruptPending);
+    }
+
+    internal void LoadState(State.StateReader r)
+    {
+        r.ReadBlockInto(_inks);
+        for (int pen = 0; pen < _inks.Length; pen++) InkColours[pen] = CpcPalette.Hardware[_inks[pen] & 0x1F];
+        _pen = r.ReadInt(0, BorderPen);
+        _pendingMode = r.ReadInt(0, 3);
+        _vsyncDelay = r.ReadInt32();
+        Mode = r.ReadInt(0, 3);
+        InterruptCounter = r.ReadInt32();
+        InterruptPending = r.ReadBoolean();
+    }
 }

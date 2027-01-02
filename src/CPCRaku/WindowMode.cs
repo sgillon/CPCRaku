@@ -1,5 +1,6 @@
 using CPCRaku.Core;
 using CPCRaku.Core.Launch;
+using CPCRaku.Core.State;
 using CPCRaku.Core.Video;
 using CPCRaku.Profiles;
 using CPCRaku.Sdl;
@@ -12,8 +13,8 @@ namespace CPCRaku;
 /// Runs the machine in a window at the CPC's 50.08 frames a second, with
 /// sound. F11 or Alt+Enter toggles full screen; closing the window, or
 /// Back + Start held on a gamepad for a second, quits. Esc is the CPC's ESC
-/// key. F7 turns scanlines on and off, F8 dumps the machine's state, F9 pauses, F10 starts the software
-/// again, and F12 saves a screenshot. Page Down puts in the next disk (or
+/// key. F5 saves the game's state and F6 carries on from it, F7 turns scanlines on and off, F8 dumps
+/// the machine's state, F9 pauses, F10 starts the software again, and F12 saves a screenshot. Page Down puts in the next disk (or
 /// tape side) and Page Up the one before, for disk changes CPCRaku misses.
 /// </summary>
 /// <remarks>
@@ -43,11 +44,15 @@ internal static unsafe class WindowMode
     /// <param name="name">What's running (the image or playlist), for the names of screenshots and dumps.</param>
     /// <param name="scanlines">True to darken every second row of the picture (see <see cref="SdlVideo.Scanlines"/>).</param>
     /// <param name="controllers">Controllers' buttons from settings.ini.</param>
+    /// <param name="quickSlot">Where F5 saves the game's state and F6 loads it from.</param>
     public static int Run(GameSession session, int scale, long maxFrames, string? screenshotPath,
-        string? typeText, long typeAt, string name, bool scanlines, ControllerSettings controllers)
+        string? typeText, long typeAt, string name, bool scanlines, ControllerSettings controllers, StateSlot quickSlot)
     {
         var machine = session.Machine;
         var autoStart = session.AutoStart;
+        // Frames count from the save state's, if it started from one.
+        if (maxFrames > 0) maxFrames += machine.Frame;
+        typeAt += machine.Frame;
         using var video = new SdlVideo(Title(machine), Screen.Width, Screen.Height, Screen.Width, Screen.DisplayHeight, scale)
         {
             Scanlines = scanlines,
@@ -61,7 +66,7 @@ internal static unsafe class WindowMode
         var withNotice = new FrameBuffer(Screen.Width, Screen.Height);
         SDL_StartTextInput(video.Window);
 
-        bool quit = false, restart = false;
+        bool quit = false, restart = false, loadState = false;
         int quitHeld = 0;
         ulong nextFrame = SDL_GetTicksNS();
         while (!quit)
@@ -79,6 +84,12 @@ internal static unsafe class WindowMode
                         (e.key.scancode == SDL_Scancode.SDL_SCANCODE_F11 ||
                          (e.key.scancode == SDL_Scancode.SDL_SCANCODE_RETURN && (e.key.mod & SDL_Keymod.SDL_KMOD_ALT) != 0)):
                         video.ToggleFullscreen();
+                        continue;
+                    case SDL_EventType.SDL_EVENT_KEY_DOWN when !e.key.repeat && e.key.scancode == SDL_Scancode.SDL_SCANCODE_F5:
+                        session.SaveState(quickSlot);
+                        continue;
+                    case SDL_EventType.SDL_EVENT_KEY_DOWN when !e.key.repeat && e.key.scancode == SDL_Scancode.SDL_SCANCODE_F6:
+                        loadState = true;
                         continue;
                     case SDL_EventType.SDL_EVENT_KEY_DOWN when !e.key.repeat && e.key.scancode == SDL_Scancode.SDL_SCANCODE_F7:
                         video.Scanlines = !video.Scanlines;
@@ -106,6 +117,7 @@ internal static unsafe class WindowMode
                         session.ChangeMedia(-1);
                         continue;
                     case SDL_EventType.SDL_EVENT_KEY_DOWN or SDL_EventType.SDL_EVENT_KEY_UP when e.key.scancode is
+                        SDL_Scancode.SDL_SCANCODE_F5 or SDL_Scancode.SDL_SCANCODE_F6 or
                         SDL_Scancode.SDL_SCANCODE_F7 or SDL_Scancode.SDL_SCANCODE_F8 or SDL_Scancode.SDL_SCANCODE_F9 or
                         SDL_Scancode.SDL_SCANCODE_F10 or SDL_Scancode.SDL_SCANCODE_F12 or
                         SDL_Scancode.SDL_SCANCODE_PAGEUP or SDL_Scancode.SDL_SCANCODE_PAGEDOWN:
@@ -121,14 +133,15 @@ internal static unsafe class WindowMode
             quitHeld = comboDown ? quitHeld + 1 : 0;
             if (quitHeld >= QuitHoldFrames) quit = true;
 
-            if (restart ? session.Restart() : session.RestartIfNeeded())
+            if (loadState ? session.LoadState(quickSlot) : restart ? session.Restart() : session.RestartIfNeeded())
             {
                 machine = session.Machine;
                 autoStart = session.AutoStart;
                 video.SetTitle(Title(machine));
                 machine.Keyboard.ReleaseAll();
+                nextFrame = SDL_GetTicksNS();
             }
-            restart = false;
+            restart = loadState = false;
 
             if (session.Paused)
             {

@@ -65,6 +65,18 @@ public sealed class ModelCheck(CpcMemory memory, bool active)
         OnlyAHint = false;
     }
 
+    internal void SaveState(State.StateWriter w)
+    {
+        w.WriteOptional(Reason);
+        w.Write(OnlyAHint);
+    }
+
+    internal void LoadState(State.StateReader r)
+    {
+        Reason = r.ReadOptional();
+        OnlyAHint = r.ReadBoolean();
+    }
+
     private void Report(string reason, bool hint)
     {
         Reason = reason;

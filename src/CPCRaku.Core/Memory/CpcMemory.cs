@@ -124,6 +124,28 @@ public sealed class CpcMemory : IMemory
     /// <summary>A RAM bank, for tests and diagnostics.</summary>
     public ReadOnlySpan<byte> Bank(int bank) => _ram[bank];
 
+    /// <summary>The RAM and what's switched in, for a save state (the ROMs come with the machine).</summary>
+    internal void SaveState(State.StateWriter w)
+    {
+        w.Write(_ram.Length);
+        foreach (var bank in _ram) w.WriteBlock(bank);
+        w.Write(LowerRomEnabled);
+        w.Write(UpperRomEnabled);
+        w.Write(SelectedUpperRom);
+        w.Write(RamConfiguration);
+    }
+
+    internal void LoadState(State.StateReader r)
+    {
+        if (r.ReadInt32() != _ram.Length) throw State.StateReader.Damaged();
+        foreach (var bank in _ram) r.ReadBlockInto(bank);
+        LowerRomEnabled = r.ReadBoolean();
+        UpperRomEnabled = r.ReadBoolean();
+        SelectedUpperRom = r.ReadInt(0, 255);
+        RamConfiguration = r.ReadInt(0, 7);
+        Remap();
+    }
+
     private void Remap()
     {
         var banks = Configurations[RamConfiguration];

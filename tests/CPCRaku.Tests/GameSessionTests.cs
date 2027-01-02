@@ -2,6 +2,7 @@ using CPCRaku.Core;
 using CPCRaku.Core.Files;
 using CPCRaku.Core.Launch;
 using CPCRaku.Core.Media;
+using CPCRaku.Core.State;
 using CPCRaku.Core.Video;
 
 namespace CPCRaku.Tests;
@@ -291,6 +292,100 @@ public class GameSessionTests
         finally
         {
             if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    // ---- F5 and F6: the quick save -------------------------------------------
+
+    private static StateSlot TempSlot() => new(Path.Combine(Path.GetTempPath(), "cpcraku-tests", Guid.NewGuid().ToString("N")));
+
+    private static void Remove(StateSlot slot)
+    {
+        if (Directory.Exists(slot.Folder)) Directory.Delete(slot.Folder, recursive: true);
+    }
+
+    [Fact]
+    public void F6_carries_on_from_where_F5_saved()
+    {
+        var slot = TempSlot();
+        try
+        {
+            var session = Run(LoadsAFile, CpcModel.Cpc6128, 300);
+            Assert.False(session.AutoStart!.Hidden);
+            var ram = Enumerable.Range(0, session.Machine.Memory.RamBanks).Select(b => session.Machine.Memory.Bank(b).ToArray()).ToList();
+            Assert.True(session.SaveState(slot));
+            Assert.True(File.Exists(slot.StatePath));
+            Assert.True(File.Exists(slot.PicturePath));
+            Assert.Contains("Saved: F6 carries on from here", session.StatusLines);
+
+            RunTo(session, 350);
+            session.Machine.Memory.Write(0x6000, 0x99);
+            Assert.True(session.LoadState(slot));
+            Assert.Equal(300, session.Machine.Frame);
+            Assert.Equal(0, session.Machine.Memory.ReadRam(0x6000));
+            for (int bank = 0; bank < ram.Count; bank++) Assert.Equal(ram[bank], session.Machine.Memory.Bank(bank).ToArray());
+            Assert.Null(session.AutoStart);
+            Assert.Contains("Loaded the saved game", session.StatusLines);
+        }
+        finally
+        {
+            Remove(slot);
+        }
+    }
+
+    [Fact]
+    public void F5_waits_until_the_game_has_started()
+    {
+        var slot = TempSlot();
+        var session = Run(LoadsAFile, CpcModel.Cpc6128, 5);
+        Assert.True(session.AutoStart!.Hidden);
+        Assert.False(session.SaveState(slot));
+        Assert.False(slot.Exists);
+        Assert.Contains("The game is still starting: save once it's going", session.StatusLines);
+    }
+
+    [Fact]
+    public void F6_with_nothing_saved_says_so()
+    {
+        var session = Run(LoadsAFile, CpcModel.Cpc6128, 5);
+        Assert.False(session.LoadState(TempSlot()));
+        Assert.Contains("Nothing saved yet: F5 saves", session.StatusLines);
+    }
+
+    [Fact]
+    public void A_state_saved_on_another_model_carries_on_on_that_model()
+    {
+        var slot = TempSlot();
+        try
+        {
+            Assert.True(Run(LoadsAFile, CpcModel.Cpc6128, 300).SaveState(slot));
+            var session = Run(LoadsAFile, CpcModel.Cpc464Ddi1, 5);
+            Assert.True(session.LoadState(slot));
+            Assert.Equal(CpcModel.Cpc6128, session.Machine.Model);
+            Assert.Equal(300, session.Machine.Frame);
+        }
+        finally
+        {
+            Remove(slot);
+        }
+    }
+
+    [Fact]
+    public void A_damaged_state_is_refused_with_a_notice()
+    {
+        var slot = TempSlot();
+        try
+        {
+            Directory.CreateDirectory(slot.Folder);
+            File.WriteAllBytes(slot.StatePath, [1, 2, 3]);
+            var session = Run(LoadsAFile, CpcModel.Cpc6128, 300);
+            Assert.False(session.LoadState(slot));
+            Assert.Contains("couldn't be loaded", session.Notice);
+            Assert.Equal(300, session.Machine.Frame);   // carries on as it was
+        }
+        finally
+        {
+            Remove(slot);
         }
     }
 }

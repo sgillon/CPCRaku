@@ -61,6 +61,8 @@ Run `CPCRaku --help` to see all the options.
 | A joystick (not a gamepad) | The stick moves, the first button fires, and the second is the second fire button. |
 | Buttons in the wrong place? | Move them in `settings.ini`: copy `settings.example.ini`, which explains how. `CPCRaku --sdl-test` shows the button numbers. |
 | F11 or Alt+Enter | Full screen. |
+| F5 | Save the game as it is, whatever the game itself allows. There's one such save for each game: a new one replaces it. |
+| F6 | Carry on from the F5 save, exactly where it was (disks the game wrote to go back to as they were then). |
 | F7 | Scanlines on and off: every second row darkened, as on a monitor. |
 | F9 | Pause, and carry on. |
 | F10 | Start the game again from the beginning (a reset). |
@@ -125,6 +127,9 @@ The most useful report says:
 4. **A state dump**, if you can. Press **F8** at the moment things go
    wrong. A folder appears in `dumps` holding the machine's state, its
    memory, the picture and the log so far. Zip the folder and send it.
+   Its `machine.state` lets CPCRaku carry on from that very moment, with
+   the same disks or tapes and `--state=machine.state`, so whoever looks
+   into the problem sees it happen.
 5. **A screenshot** (F12) if something looks wrong, or a short video if
    it moves (a picture that rolls or flickers). On Windows, Win+Alt+R
    starts and stops recording one.

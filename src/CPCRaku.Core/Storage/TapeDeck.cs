@@ -95,6 +95,33 @@ public sealed class TapeDeck
         Level = false;
     }
 
+    /// <summary>Where the tape is and what the motor's doing (the tape itself is the machine's to keep).</summary>
+    internal void SaveState(State.StateWriter w)
+    {
+        w.Write(_relayChangedFor);
+        w.Write(_index);
+        w.Write(_intoPulse);
+        w.Write(MotorOn);
+        w.Write(Running);
+        w.Write(WaitingForPlay);
+        w.Write(Level);
+        w.Write(MicrosecondsPlayed);
+    }
+
+    internal void LoadState(State.StateReader r, CdtImage? tape)
+    {
+        Tape = tape;
+        _pulses = tape?.Pulses ?? [];
+        _relayChangedFor = r.ReadInt32();
+        _index = r.ReadInt(0, _pulses.Length);
+        _intoPulse = r.ReadInt64();
+        MotorOn = r.ReadBoolean();
+        Running = r.ReadBoolean();
+        WaitingForPlay = r.ReadBoolean();
+        Level = r.ReadBoolean();
+        MicrosecondsPlayed = r.ReadInt64();
+    }
+
     /// <summary>Moves the tape on, if the motor is running (and keeps track of the relay).</summary>
     public void Advance(int microseconds)
     {

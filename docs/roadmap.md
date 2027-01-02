@@ -659,7 +659,21 @@ never stopped.
   frames: the pictures and the sound must be the same. A part of the
   machine left out of the state shows up as a difference.
 - **A first step:** reloading F8 dumps, for debugging (done by hand for
-  issues #1 and #2).
+  issues #1 and #2). **Done (2026-12-31):** the state format, with every
+  part of the machine in it (docs/developer/save-states.md); each F8 dump
+  holds `machine.state`, and `--state=FILE` carries on from it, on the
+  state's model. Round-trip tests (`SaveStateTests`) for a BASIC program
+  with sound, typing, a disk read mid-sector, a disk being written, the
+  file layer and a tape playing; Ghostbusters and Bruce Lee (a 464 state)
+  checked through the app. `CpcMachine.Disks` now holds the game's disks
+  with the file layer off too, ready for `--real-drives`.
+- **The quick slot: done (2026-12-31).** F5 saves `saves\<game>\states\quick.state`
+  (with `quick.png`; the old state stays until the new one is written),
+  F6 loads it, each with a status line; F5 waits until the autostart is
+  over, and F6 starts the state's model if need be. Loading puts disks
+  back as they were in the state, the game's own saves on them included
+  (the user's decision, 2026-12-31: exact and safe); files saved through
+  the file layer stay as they are.
 - A gamepad button combination for saving and loading comes with the
   controls work.
 

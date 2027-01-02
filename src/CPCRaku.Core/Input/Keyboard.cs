@@ -80,6 +80,32 @@ public sealed class Keyboard
 
     public JoystickState Joystick(int index) => _joysticks[index];
 
+    /// <summary>
+    /// The key being typed and what <see cref="NotePresses"/> saw last. The
+    /// keys and joysticks the player is holding aren't kept: they come from
+    /// the player, as they are when the state is loaded.
+    /// </summary>
+    internal void SaveState(State.StateWriter w)
+    {
+        w.Write(_typedKey is { } key ? (int)key : -1);
+        w.Write(_typedShift);
+        w.WriteBlock(_notedRows);
+        w.Write((byte)_notedJoysticks[0]);
+        w.Write((byte)_notedJoysticks[1]);
+        w.Write(PlayerPresses);
+    }
+
+    internal void LoadState(State.StateReader r)
+    {
+        int key = r.ReadInt(-1, Rows * 8 - 1);
+        _typedKey = key < 0 ? null : (CpcKey)key;
+        _typedShift = r.ReadBoolean();
+        r.ReadBlockInto(_notedRows);
+        _notedJoysticks[0] = (JoystickState)r.ReadByte();
+        _notedJoysticks[1] = (JoystickState)r.ReadByte();
+        PlayerPresses = r.ReadInt64();
+    }
+
     /// <summary>The row as the CPU reads it; rows 10 to 15 have nothing on them.</summary>
     public byte ReadRow(int row)
     {

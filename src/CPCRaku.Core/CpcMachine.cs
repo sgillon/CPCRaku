@@ -257,6 +257,18 @@ public sealed class CpcMachine : IIoBus
         Fdc.Drives[drive].Insert(disk);
     }
 
+    /// <summary>The disks given by <see cref="UseDisks"/> or <see cref="UseFiles"/>, in order.</summary>
+    public IReadOnlyList<DskImage> Disks { get; private set; } = [];
+
+    /// <summary>Takes the game's disks, and puts the first in drive A.</summary>
+    /// <exception cref="InvalidOperationException">The machine has no disk drives.</exception>
+    public void UseDisks(IReadOnlyList<DskImage> disks)
+    {
+        if (Fdc is null) throw new InvalidOperationException("The CPC 464 has no disk drive (the 464 + DDI-1 has).");
+        Disks = disks;
+        if (disks.Count > 0) InsertDisk(0, disks[0]);
+    }
+
     /// <summary>
     /// Serves files from the store through the AMSDOS traps, and keeps the
     /// store's current disk in drive A, so the two never disagree.
@@ -265,6 +277,7 @@ public sealed class CpcMachine : IIoBus
     public AmsdosTraps UseFiles(FileStore store)
     {
         if (Fdc is null) throw new InvalidOperationException("The CPC 464 has no disk drive (the 464 + DDI-1 has).");
+        Disks = store.Disks;
         Files = new AmsdosTraps(this, store);
         InsertDisk(0, store.Disks[store.CurrentDisk]);
         store.CurrentDiskChanged += disk => InsertDisk(0, store.Disks[disk]);
@@ -349,6 +362,46 @@ public sealed class CpcMachine : IIoBus
         Ppi.CassetteIn = Tape.Level;
         Microseconds += microseconds;
         return microseconds;
+    }
+
+    /// <summary>
+    /// The machine's own part of a save state: time, the tape in the deck,
+    /// and what's watched for the notices. States are taken between frames.
+    /// </summary>
+    internal void SaveState(State.StateWriter w)
+    {
+        w.Write(_afterEi);
+        w.Write(Microseconds);
+        w.Write(Frame);
+        w.Write(InterruptsAccepted);
+        w.Write(HasWaitedForKey);
+        w.Write(CurrentTape);
+        w.Write(_tapeReads);
+        w.Write(_ranOutFrom);
+        w.Write(_ranOutReads);
+        w.Write(_ranOutInterrupts);
+        w.Write(_ranOutReported);
+        w.Write(_outChangesFrom);
+        w.Write(_outRecordsFrom);
+        w.Write(_writeLostReported);
+    }
+
+    internal void LoadState(State.StateReader r)
+    {
+        _afterEi = r.ReadBoolean();
+        Microseconds = r.ReadInt64();
+        Frame = r.ReadInt64();
+        InterruptsAccepted = r.ReadInt64();
+        HasWaitedForKey = r.ReadBoolean();
+        CurrentTape = r.ReadInt(0, Math.Max(Tapes.Count - 1, 0));
+        _tapeReads = r.ReadInt64();
+        _ranOutFrom = r.ReadInt64();
+        _ranOutReads = r.ReadInt64();
+        _ranOutInterrupts = r.ReadInt64();
+        _ranOutReported = r.ReadBoolean();
+        _outChangesFrom = r.ReadInt64();
+        _outRecordsFrom = r.ReadInt64();
+        _writeLostReported = r.ReadBoolean();
     }
 
     /// <summary>Called before each instruction: the model check, then the file traps, then the tape trap.</summary>

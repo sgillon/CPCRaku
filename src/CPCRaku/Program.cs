@@ -3,6 +3,7 @@ using CPCRaku.Core.Files;
 using CPCRaku.Core.Launch;
 using CPCRaku.Core.Media;
 using CPCRaku.Core.Memory;
+using CPCRaku.Core.State;
 using CPCRaku.Profiles;
 using CPCRaku.Sdl;
 using SDL;
@@ -57,6 +58,8 @@ internal static unsafe class Program
                                 (slower).
           --profile=FILE|none   Use this game profile, or none, rather than
                                 the one that matches the disks.
+          --state=FILE          Carry on from a save state (the machine.state
+                                in an F8 dump), given the same disks or tapes.
           --display=N           Window scale, 1 to 3 (default 1).
           --scanlines[=off]     Darken every second row of the picture, as
                                 the gaps between a monitor's lines would
@@ -90,6 +93,8 @@ internal static unsafe class Program
         Keys are mapped by character: what a key types on the PC, it types on
         the CPC. The keypad is the CPC's F0 to F9; Alt or End is COPY; Delete is
         CLR; F11 or Alt+Enter is full screen; F7 turns scanlines on and off.
+        F5 saves the game as it is (one save for each game, kept with its
+        other saves) and F6 carries on from it.
         """;
 
     /// <summary>
@@ -118,7 +123,7 @@ internal static unsafe class Program
         bool? scanlines = null;   // null: as the playlist says, else off
         long frames = -1, typeAt = DefaultTypeAt;
         var model = CpcModel.Cpc6128;
-        string? screenshotPath = null, wavPath = null, typeText = null, run = null, profileOption = null;
+        string? screenshotPath = null, wavPath = null, typeText = null, run = null, profileOption = null, statePath = null;
         var mediaPaths = new List<string>();
 
         foreach (var arg in args)
@@ -143,6 +148,7 @@ internal static unsafe class Program
             else if (arg == "--verbose") verbose = true;
             else if (arg == "--files") listFiles = true;
             else if (TryValue(arg, "--profile=", out var pr) && pr.Length > 0) profileOption = pr;
+            else if (TryValue(arg, "--state=", out var st) && st.Length > 0) statePath = st;
             else if (!arg.StartsWith('-')) mediaPaths.Add(arg);
             else return Fail($"Unrecognised option: {arg}\n\n{Usage}");
         }
@@ -239,9 +245,11 @@ internal static unsafe class Program
                 : $"Autostart: {choice.Command.TrimEnd().Replace("\n", " then ")} ({choice.Reason}).");
         }
 
-        // Files saved to tape, kept with the game's other saves (or the plain
-        // CPC's, with nothing loaded). One for every machine of the run.
-        var tapeSaves = new TapeSaves(Path.Combine(savesFolder ?? Path.Combine(AppContext.BaseDirectory, "saves", "CPC"), "tape"))
+        // Files saved to tape, and F5's saved state, kept with the game's other
+        // saves (or the plain CPC's, with nothing loaded). One for every machine of the run.
+        string gameSaves = savesFolder ?? Path.Combine(AppContext.BaseDirectory, "saves", "CPC");
+        var quickSlot = new StateSlot(Path.Combine(gameSaves, "states"));
+        var tapeSaves = new TapeSaves(Path.Combine(gameSaves, "tape"))
         {
             Warn = Console.Error.WriteLine,
         };
@@ -272,7 +280,7 @@ internal static unsafe class Program
                     store.Log = line => Console.WriteLine($"[frame {machine.Frame}] {line}");
                 }
             }
-            else if (media is { Disks.Count: > 0 }) machine.InsertDisk(0, media.Disks[0].Disk);
+            else if (media is { Disks.Count: > 0 }) machine.UseDisks(media.Disks.Select(d => d.Disk).ToList());
 
             if (diskSaves is not null) machine.FrameCompleted = () => diskSaves.Update(machine.Fdc?.CommandsExecuted ?? 0);
             var started = chooseStart?.Invoke(startModel);
@@ -287,6 +295,20 @@ internal static unsafe class Program
         catch (Exception ex) when (ex is IOException or InvalidDataException)
         {
             return Fail(ex.Message);
+        }
+        if (statePath is not null)
+        {
+            byte[] state;
+            try
+            {
+                state = File.ReadAllBytes(statePath);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return Fail($"Can't read the save state {Path.GetFileName(statePath)}: {ex.Message}");
+            }
+            if (!session.TryLoadState(state, out string error))
+                return Fail($"Can't load the save state {Path.GetFileName(statePath)}: {error}");
         }
         tapeSaves.Saved += (file, path) =>
         {
@@ -307,7 +329,7 @@ internal static unsafe class Program
         int result = headless
             ? HeadlessMode.Run(session, frames < 0 ? 250 : frames, screenshotPath, wavPath, typeText, typeAt)
             : RunWindow(session, scale, Math.Max(frames, 0), screenshotPath, typeText, typeAt, media?.Name ?? "CPC",
-                scanlines ?? false);
+                scanlines ?? false, quickSlot);
         diskSaves?.Save();   // anything written in the last second
         return result;
     }
@@ -382,13 +404,13 @@ internal static unsafe class Program
     }
 
     private static int RunWindow(GameSession session, int scale, long frames, string? screenshotPath,
-        string? typeText, long typeAt, string name, bool scanlines)
+        string? typeText, long typeAt, string name, bool scanlines, StateSlot quickSlot)
     {
         if (!SDL_Init(SDL_InitFlags.SDL_INIT_VIDEO | SDL_InitFlags.SDL_INIT_AUDIO | SDL_InitFlags.SDL_INIT_GAMEPAD))
             return Fail(SdlError.From(nameof(SDL_Init)).Message);
         try
         {
-            return WindowMode.Run(session, scale, frames, screenshotPath, typeText, typeAt, name, scanlines, LoadControllers());
+            return WindowMode.Run(session, scale, frames, screenshotPath, typeText, typeAt, name, scanlines, LoadControllers(), quickSlot);
         }
         catch (Exception ex)
         {

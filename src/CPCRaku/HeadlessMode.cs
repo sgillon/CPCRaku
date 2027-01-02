@@ -8,8 +8,8 @@ namespace CPCRaku;
 /// <summary>
 /// Runs the machine without a window, for testing: a set number of frames,
 /// optionally typing, then a screenshot of the last frame and a recording of
-/// the sound. If the software has to start again on a 6128, the frames count
-/// from the restart.
+/// the sound. Frames count from the start (or the save state's frame); if the
+/// software has to start again on a 6128, from the restart.
 /// </summary>
 internal static class HeadlessMode
 {
@@ -19,14 +19,19 @@ internal static class HeadlessMode
         var sound = new List<float>();
         var samples = new float[Ay38912.SampleRate * 2];
         var machine = session.Machine;
-        while (machine.Frame < frames)
+        long first = machine.Frame;   // not 0 after a save state
+        while (machine.Frame - first < frames)
         {
-            if (typeText is not null && machine.Frame == typeAt) Program.Type(machine, typeText);
+            if (typeText is not null && machine.Frame - first == typeAt) Program.Type(machine, typeText);
             session.AutoStart?.BeforeFrame(machine);
             machine.RunFrame();
             int count = machine.Ay.ReadSamples(samples);
             if (wavPath is not null) sound.AddRange(samples.AsSpan(0, count));
-            if (session.RestartIfNeeded()) machine = session.Machine;
+            if (session.RestartIfNeeded())
+            {
+                machine = session.Machine;
+                first = 0;
+            }
             session.Update();   // the lights, as a window would show them
         }
 

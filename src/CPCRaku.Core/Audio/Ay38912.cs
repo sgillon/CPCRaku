@@ -211,6 +211,64 @@ public sealed class Ay38912
         }
     }
 
+    /// <summary>
+    /// The registers, the generators and the resampler, so the sound carries
+    /// on seamlessly. Samples waiting to be collected aren't kept: a loaded
+    /// state starts with none.
+    /// </summary>
+    internal void SaveState(State.StateWriter w)
+    {
+        w.WriteBlock(_r);
+        w.Write(SelectedRegister);
+        w.WriteAll(_toneCount);
+        w.WriteAll(_toneHigh);
+        w.Write(_noiseCount);
+        w.Write(_noiseShift);
+        w.Write(_noiseHigh);
+        w.Write(_envelopeCount);
+        w.Write(_envelopeStep);
+        w.Write(_envelopeAttack);
+        w.Write(_envelopeHold);
+        w.Write(_envelopeAlternate);
+        w.Write(_envelopeHolding);
+        w.Write(_clock);
+        w.Write(_sumLeft);
+        w.Write(_sumRight);
+        w.Write(_sumCount);
+        w.Write(_samplePhase);
+        w.Write(_dcLeft);
+        w.Write(_dcRight);
+        w.Write(_lastLeft);
+        w.Write(_lastRight);
+    }
+
+    internal void LoadState(State.StateReader r)
+    {
+        r.ReadBlockInto(_r);
+        SelectedRegister = r.ReadInt(0, 15);
+        r.ReadAllInto(_toneCount);
+        r.ReadAllInto(_toneHigh);
+        _noiseCount = r.ReadInt32();
+        _noiseShift = r.ReadInt32();
+        _noiseHigh = r.ReadBoolean();
+        _envelopeCount = r.ReadInt32();
+        _envelopeStep = r.ReadInt(-1, 0x0F);
+        _envelopeAttack = r.ReadInt(0, 0x0F);
+        _envelopeHold = r.ReadBoolean();
+        _envelopeAlternate = r.ReadBoolean();
+        _envelopeHolding = r.ReadBoolean();
+        _clock = r.ReadInt32();
+        _sumLeft = r.ReadSingle();
+        _sumRight = r.ReadSingle();
+        _sumCount = r.ReadInt32();
+        _samplePhase = r.ReadInt32();
+        _dcLeft = r.ReadSingle();
+        _dcRight = r.ReadSingle();
+        _lastLeft = r.ReadSingle();
+        _lastRight = r.ReadSingle();
+        _buffered = 0;
+    }
+
     private void EmitSample(float left, float right)
     {
         // Each side mixes two channels (up to 2.0); scale to leave headroom,
